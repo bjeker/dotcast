@@ -1,5 +1,5 @@
 /* dotcast service worker: app shell works offline; forecasts are cached by the app itself. */
-const V = 'dotcast-v5';
+const V = 'dotcast-v7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -33,7 +33,7 @@ self.addEventListener('fetch', e => {
   }
 
   // Everything else (own files, web fonts): serve from cache, refresh in the background.
-  if (u.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
+  if (u.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$|cdnjs\.cloudflare\.com$/.test(u.hostname)) {
     e.respondWith(
       caches.open(V).then(c =>
         c.match(req).then(hit => {

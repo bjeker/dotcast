@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
+html{background-color:#F4F1EA}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background-color:#0F0F0E}}html[data-theme=dark]{background-color:#0F0F0E}
 :root{
   --bg:#F4F1EA;--surf:#FBFAF6;--ink:#1B1A17;--mut:#8C867A;--line:#DCD6C8;--dot:#D9D3C5;--acc:#D97757;
   --serif:"Source Serif 4","Iowan Old Style",Georgia,serif;
@@ -48,8 +49,9 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;str
 .mono{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .acc{color:var(--acc)}
 .dm{display:block}
-main{flex:1;overflow-y:auto;padding:10px 16px 160px;-webkit-overflow-scrolling:touch}
-nav{position:absolute;bottom:0;left:0;right:0;padding:24px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--bg) 40%);pointer-events:none}
+main{flex:1;overflow-y:auto;padding:10px 16px 160px;-webkit-overflow-scrolling:touch;position:relative;z-index:1}
+main.rd{padding:0;overflow:hidden}
+nav{z-index:3;position:absolute;bottom:0;left:0;right:0;padding:24px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--bg) 40%);pointer-events:none}
 nav .bar{pointer-events:auto;display:flex;gap:4px;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:6px}
 nav button{flex:1;border:0;background:none;border-radius:999px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mut)}
 nav button span{font-family:var(--mono);font-size:9px;letter-spacing:.1em}
@@ -139,6 +141,21 @@ button.row{cursor:pointer}
 .seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--mut)}
 .seg button.on{background:var(--ink);color:var(--bg)}
 
+/* radar */
+#radar{position:absolute;inset:0}
+#map{position:absolute;inset:0;background:var(--bg)}
+.rmsg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;z-index:500;background:var(--bg)}
+.rctl{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:600;display:flex;gap:10px;align-items:center;background:var(--surf);border:1px solid var(--line);border-radius:28px;padding:8px}
+.rctl .icon-btn{background:var(--bg)}
+.rctl .icon-btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.rmid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:0 2px}
+.rmid input{width:100%;margin:0;accent-color:var(--acc);height:22px}
+.rmid .mono{text-align:center;color:var(--ink);font-size:10px}
+main .leaflet-container{font:inherit;background:var(--bg)}
+main .leaflet-bar{border:1px solid var(--line);box-shadow:none;border-radius:14px;overflow:hidden}
+main .leaflet-bar a{background:var(--surf);color:var(--ink);border-color:var(--line);width:34px;height:34px;line-height:34px}
+main .leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--mut);font:9px var(--mono);border-radius:8px 0 0 8px}
+main .leaflet-control-attribution a{color:var(--mut)}
 /* sheet + popup */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 .scrim.on{opacity:1;pointer-events:auto}
@@ -242,7 +259,10 @@ const UI={
  week:'<path d="M8 3v4M16 3v4M4 10h16"/><rect x="4" y="5" width="16" height="15" rx="3"/>',
  places:'<path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',
  locate:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
- arrow:'<path d="M12 19V5M5 12l7-7 7 7"/>'
+ arrow:'<path d="M12 19V5M5 12l7-7 7 7"/>',
+ radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/>',
+ play:'<path d="M8 5v14l11-7z"/>',
+ pause:'<path d="M8 5v14M16 5v14"/>'
 };
 
 /* ---------- dot-matrix type (5x7) ---------- */
@@ -345,7 +365,7 @@ function settingsBody(){return `<h4 class="mono">UNITS</h4>${segHTML('units',[['
 <h4 class="mono">FLIP BOARD</h4>${segHTML('board',[['true','SHOW'],['false','HIDE']])}
 <h4 class="mono">FLIP SOUND</h4>${segHTML('flip',[['true','ON'],['false','OFF']])}
 ${DEFER?'<h4 class="mono">INSTALL</h4><button class="btn pri full" data-act="install">ADD TO HOME SCREEN</button>':'<p>To install: on iPhone tap Share, then Add to Home Screen. On Android or desktop use the browser menu, then Install app.</p>'}
-<p style="margin-top:18px">Forecasts by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Your places and last forecast are stored only on this device, so the app keeps working offline.</p>`}
+<p style="margin-top:18px">Forecasts by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Radar by RainViewer, map data \u00A9 OpenStreetMap contributors \u00A9 CARTO. Your places and last forecast are stored only on this device, so the app keeps working offline.</p>`}
 function settingsSheet(){showSheet(`<div class="grab"></div><div class="sh-top"><span class="mono" style="flex:1">SETTINGS</span><button class="icon-btn sm" data-act="close" aria-label="Close">${svgi(UI.x)}</button></div><div class="sh-body set">${settingsBody()}</div>`)}
 function searchSheet(){RES=[];showSheet(`<div class="grab"></div><div class="sh-top"><span class="mono" style="flex:1">ADD A PLACE</span><button class="icon-btn sm" data-act="close" aria-label="Close">${svgi(UI.x)}</button></div>
 <div class="sh-body"><input class="sq" id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Search for a city" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search for a city">
@@ -362,13 +382,14 @@ async function doSearch(v){const out=$('#res');if(!out)return;v=v.trim();if(v.le
 function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let date='',ttl='dotcast',sub='';
   if(w){const d=new Date(w.current.time.slice(0,10)+'T12:00:00');date=DOW[d.getDay()]+' '+pad(d.getDate())+' '+MON[d.getMonth()]}
   const status=loading?'UPDATING...':rec?((offline||!navigator.onLine)?'OFFLINE \u00B7 '+clock(rec.t):'UPDATED '+clock(rec.t)):((offline||!navigator.onLine)?'OFFLINE':'');
-  if(tab==='week'){ttl='Week ahead';sub=p?p.name:''}
+  if(tab==='radar'){ttl='Radar';sub=p?p.name:''}
+  else if(tab==='week'){ttl='Week ahead';sub=p?p.name:''}
   else if(tab==='places'){ttl='Places';sub=S.places.length+(S.places.length===1?' SAVED':' SAVED')}
   else if(p){ttl=p.name;sub=p.region}
   $('#hd').innerHTML=`<div class="hd-l"><div class="hd-date mono">${date?esc(date)+' \u00B7 ':''}<span class="${(offline||!navigator.onLine)?'live':''}">${esc(status)}</span></div><h1 class="ttl">${esc(ttl)}</h1>${sub?`<div class="hd-sub mono">${esc(sub)}</div>`:''}</div>
 <button class="icon-btn ${loading?'spin':''}" data-act="refresh" aria-label="Refresh">${svgi(UI.refresh)}</button>
 <button class="icon-btn" data-act="settings" aria-label="Settings">${svgi(UI.sliders)}</button>`}
-function paintNav(){const t=[['now','NOW',UI.now],['week','WEEK',UI.week],['places','PLACES',UI.places]];
+function paintNav(){const t=[['now','NOW',UI.now],['radar','RADAR',UI.radar],['week','WEEK',UI.week],['places','PLACES',UI.places]];
   $('#nav').innerHTML=t.map(([k,l,i])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}" aria-label="${l}" ${tab===k?'aria-current="page"':''}>${svgi(i)}<span>${l}</span></button>`).join('')}
 function dotbar(v,max,n){const on=Math.max(0,Math.min(n,Math.round(v/max*n)));let c='';for(let i=0;i<n;i++)c+=`<circle cx="${i*10+4}" cy="4" r="3"${i<on?' style="fill:var(--acc)"':' style="fill:var(--ink)" opacity=".15"'}/>`;return `<svg class="dotbar" width="${n*10-2}" height="8" viewBox="0 0 ${n*10-2} 8" aria-hidden="true">${c}</svg>`}
 /* ---------- air quality ---------- */
@@ -415,8 +436,8 @@ function nowHTML(p,rec){if(!rec)return `<div class="hero"><div class="hero-t">${
 <div class="hero-d"><div class="cond">${esc(desc)}</div><div class="mono">FEELS ${T(c.apparent_temperature)}\u00B0 \u00B7 H ${T(d.temperature_2m_max[0])}\u00B0 \u00B7 L ${T(d.temperature_2m_min[0])}\u00B0</div></div></section>
 ${S.board?`<div class="board" id="board" data-act="boardnext" role="img"></div><div class="bdots" id="bdots" aria-hidden="true">${cards.map((_,i)=>`<i class="${i===BQ.i%cards.length?'on':''}"></i>`).join('')}</div>`:''}
 <div class="sec"><span class="mono">NEXT 24 HOURS</span></div>${hourlyHTML(w)}
-<div class="sec"><span class="mono">AIR QUALITY</span></div>${airHTML(rec)}
-<div class="sec"><span class="mono">DETAILS</span></div>${tilesHTML(w)}`}
+<div class="sec"><span class="mono">DETAILS</span></div>${tilesHTML(w)}
+<div class="sec"><span class="mono">AIR QUALITY</span></div>${airHTML(rec)}`}
 function weekHTML(p,rec){if(!rec)return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   const d=rec.data.daily,n=d.time.length,mx=Math.max(...d.temperature_2m_max),mn=Math.min(...d.temperature_2m_min),rg=Math.max(mx-mn,1);
   const dayName=i=>i===0?'today':i===1?'tomorrow':LONGDOW[new Date(d.time[i]+'T12:00:00').getDay()];
@@ -437,8 +458,10 @@ ${w?`<div class="pl-r"><span class="ico">${wicon(w.current.weather_code,w.curren
 <button class="icon-btn sm" data-act="del" data-i="${i}" aria-label="Remove ${esc(p.name)}">${svgi(UI.x)}</button></div>`}).join('')+'<p class="mono" style="text-align:center;margin-top:16px">TAP A PLACE TO OPEN IT</p>'}
 
 function render(anim){paintHeader();paintNav();const m=$('#main'),p=cur(),rec=p&&cached(p.id);const keep=m.scrollTop;
-  $('.fab').style.display=tab==='places'&&!S.places.length?'none':'';
+  m.classList.toggle('rd',tab==='radar'&&!!p);if(tab!=='radar')destroyRadar();
+  $('.fab').style.display=(tab==='places'&&!S.places.length)||tab==='radar'?'none':'';
   if(!p){m.innerHTML=emptyHTML();boardNone();return}
+  if(tab==='radar'){if(!$('#radar')){m.innerHTML=radarShell();initRadar()}return}
   if(tab==='week')m.innerHTML=weekHTML(p,rec);
   else if(tab==='places')m.innerHTML=placesHTML();
   else{m.innerHTML=nowHTML(p,rec);paintBoard(p,rec,anim)}
@@ -449,6 +472,34 @@ function paintBoard(p,rec,anim){if(!$('#board'))return;
   const cards=boardCards(p,rec.data,rec.aq);if(!cards.length)return;const i=BQ.i%cards.length;boardShow(cards[i],!!anim,false)}
 function nextCard(sound){const p=cur(),rec=p&&cached(p.id);if(!p||!rec||BQ.busy||!$('#board'))return;const cards=boardCards(p,rec.data,rec.aq);if(!cards.length)return;
   BQ.i=(BQ.i+1)%cards.length;const dots=$('#bdots');if(dots)[...dots.children].forEach((e,k)=>e.classList.toggle('on',k===BQ.i));boardShow(cards[BQ.i],true,sound)}
+
+/* ---------- radar ---------- */
+const RD={map:null,layers:[],frames:[],i:0,timer:null,playing:false,host:''};
+function loadLeaflet(){return new Promise((res,rej)=>{if(window.L)return res();const B='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';const l=document.createElement('link');l.rel='stylesheet';l.href=B+'leaflet.min.css';document.head.appendChild(l);const sc=document.createElement('script');sc.src=B+'leaflet.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('leaflet'));document.head.appendChild(sc)})}
+const isDark=()=>S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
+function radarShell(){return `<div id="radar"><div id="map" role="img" aria-label="Radar map"></div><div class="rmsg mono" id="rmsg">LOADING RADAR...</div>
+<div class="rctl" id="rctl" hidden><button class="icon-btn go" id="rplay" data-act="rplay" aria-label="Play">${svgi(UI.play)}</button><div class="rmid"><input type="range" id="rrange" min="0" max="0" value="0" aria-label="Radar time"><div class="mono" id="rlbl"></div></div><button class="icon-btn" data-act="rcenter" aria-label="Center on place">${svgi(UI.locate)}</button></div></div>`}
+function destroyRadar(){clearTimeout(RD.timer);RD.playing=false;if(RD.map){try{RD.map.remove()}catch(e){}RD.map=null}RD.layers=[];RD.frames=[]}
+function radarFail(txt){const m=$('#rmsg');if(m){m.hidden=false;m.innerHTML=esc(txt)+'<button class="btn sm" data-act="rretry">RETRY</button>'}}
+async function initRadar(){const p=cur(),msg=$('#rmsg');if(!p)return;
+  try{await loadLeaflet();const info=await jget('https://api.rainviewer.com/public/weather-maps.json',9000);
+    if(tab!=='radar'||!$('#map'))return;
+    const past=(info.radar&&info.radar.past)||[];if(!past.length)throw new Error('no frames');
+    RD.host=info.host;RD.frames=past.filter((_,i)=>(past.length-1-i)%2===0);
+    const map=RD.map=L.map('map',{zoomControl:false,minZoom:3,maxZoom:9,zoomSnap:.5}).setView([p.lat,p.lon],6);
+    map.attributionControl.setPrefix(false);map.attributionControl.setPosition('topright');L.control.zoom({position:'topleft'}).addTo(map);
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/${isDark()?'dark_all':'light_all'}/{z}/{x}/{y}{r}.png`,{subdomains:'abcd',maxZoom:20,attribution:'\u00A9 OSM \u00A9 CARTO \u00B7 RainViewer'}).addTo(map);
+    RD.layers=RD.frames.map(f=>L.tileLayer(`${RD.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`,{opacity:0,tileSize:512,zoomOffset:-1,maxNativeZoom:8,maxZoom:9,zIndex:5}).addTo(map));
+    L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',weight:2,fillColor:'#D97757',fillOpacity:1}).addTo(map);
+    const rg=$('#rrange');rg.max=RD.frames.length-1;RD.i=RD.frames.length-1;showFrame(RD.i);
+    msg.hidden=true;$('#rctl').hidden=false;
+    RD.timer=setTimeout(()=>{if(RD.map)rplay(true)},2200)}
+  catch(e){radarFail(navigator.onLine?'RADAR UNAVAILABLE':'RADAR NEEDS A CONNECTION')}}
+function showFrame(i){RD.layers.forEach((l,k)=>l.setOpacity(k===i?.8:0));const f=RD.frames[i],rg=$('#rrange');if(!f||!rg)return;rg.value=i;
+  const mins=Math.max(0,Math.round((Date.now()/1000-f.time)/60));$('#rlbl').textContent=clock(f.time*1000)+' \u00B7 '+(i===RD.frames.length-1&&mins<=15?'LATEST':mins+' MIN AGO')}
+function paintPlay(){const b=$('#rplay');if(b){b.innerHTML=svgi(RD.playing?UI.pause:UI.play);b.setAttribute('aria-label',RD.playing?'Pause':'Play')}}
+function rplay(on){RD.playing=on;clearTimeout(RD.timer);paintPlay();if(!on)return;
+  const step=()=>{if(!RD.playing||!RD.map)return;if(!document.hidden){RD.i=(RD.i+1)%RD.frames.length;showFrame(RD.i)}RD.timer=setTimeout(step,RD.i===RD.frames.length-1?1600:650)};RD.timer=setTimeout(step,500)}
 
 /* ---------- theme ---------- */
 function applyTheme(){const r=document.documentElement;if(S.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.theme);
@@ -468,13 +519,17 @@ async function act(a,el){switch(a){
   case 'del':removePlace(+el.dataset.i);break;
   case 'add':{const r=RES[+el.dataset.i];if(!r)break;addPlace(r);closeSheet();tab='now';BQ.i=0;render(true);refresh(true);break}
   case 'locate':case 'here':{const ok=await useHere(false);if(ok){closeSheet();tab='now';BQ.i=0;render(true);refresh(true)}break}
+  case 'rplay':rplay(!RD.playing);break;
+  case 'rcenter':{const p=cur();if(RD.map&&p)RD.map.setView([p.lat,p.lon],6);break}
+  case 'rretry':{const m=$('#rmsg');if(m)m.textContent='LOADING RADAR...';initRadar();break}
   case 'install':if(DEFER){DEFER.prompt();try{await DEFER.userChoice}catch(e){}DEFER=null;closeSheet()}break}}
 function settingsSheet_keep(){const b=$('#sheet .sh-body.set');if(sheetOpen&&b)b.innerHTML=settingsBody()}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;
   if(a.dataset.act==='pick'&&e.target.closest('[data-act="del"]'))return;act(a.dataset.act,a)});
 document.addEventListener('keydown',e=>{if(POPR&&e.key==='Escape'){POPR(false);return}if(e.key==='Escape')closeSheet();
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.row[data-act=pick]')){e.preventDefault();act('pick',e.target)}});
-document.addEventListener('input',e=>{if(e.target.id==='q'){clearTimeout(qT);const v=e.target.value;qT=setTimeout(()=>doSearch(v),300)}});
+document.addEventListener('input',e=>{if(e.target.id==='rrange'){rplay(false);RD.i=+e.target.value;showFrame(RD.i);return}
+  if(e.target.id==='q'){clearTimeout(qT);const v=e.target.value;qT=setTimeout(()=>doSearch(v),300)}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e});
 window.addEventListener('online',()=>refresh(true));
 window.addEventListener('offline',()=>{offline=true;paintHeader()});
