@@ -157,9 +157,10 @@ main .leaflet-bar a{background:var(--surf);color:var(--ink);border-color:var(--l
 main .leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--mut);font:9px var(--mono);border-radius:8px 0 0 8px}
 main .leaflet-control-attribution a{color:var(--mut)}
 .basemap-dark{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.82) saturate(.45)}
-.rleg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 160px);z-index:600;width:136px;background:color-mix(in srgb,var(--surf) 88%,transparent);border:1px solid var(--line);border-radius:14px;padding:8px 10px;font-size:9px;color:var(--ink)}
+.rleg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 160px);z-index:600;width:150px;background:color-mix(in srgb,var(--surf) 88%,transparent);border:1px solid var(--line);border-radius:14px;padding:8px 10px;font-size:9px;color:var(--ink)}
 .rleg .bar{height:7px;border-radius:4px;background:linear-gradient(90deg,#04e922,#01c501,#fdf802,#e5bc00,#fd9500,#fd0000,#bc0000,#f800fd)}
 .rleg .lr{display:flex;justify-content:space-between;margin-top:4px}
+.rleg .rsrc{display:block;width:100%;margin-top:7px;padding:7px 0 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:8px;color:var(--acc);letter-spacing:.08em}
 .rleg .hint{margin-top:5px;color:var(--mut);font-size:8px;line-height:1.3}
 .rnote{position:absolute;left:50%;top:56px;transform:translateX(-50%);z-index:600;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap;color:var(--ink)}
 /* sheet + popup */
@@ -480,40 +481,46 @@ function nextCard(sound){const p=cur(),rec=p&&cached(p.id);if(!p||!rec||BQ.busy|
   BQ.i=(BQ.i+1)%cards.length;const dots=$('#bdots');if(dots)[...dots.children].forEach((e,k)=>e.classList.toggle('on',k===BQ.i));boardShow(cards[BQ.i],true,sound)}
 
 /* ---------- radar ---------- */
-const RD={map:null,layers:[],frames:[],i:0,timer:null,playing:false,ni:0,ok:0,err:0};
+const RD={map:null,layers:[],frames:[],i:0,timer:null,playing:false,ok:0,err:0,src:0,auto:true,warned:false};
 function loadLeaflet(){return new Promise((res,rej)=>{if(window.L)return res();const B='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';const l=document.createElement('link');l.rel='stylesheet';l.href=B+'leaflet.min.css';document.head.appendChild(l);const sc=document.createElement('script');sc.src=B+'leaflet.min.js';sc.onload=()=>res();sc.onerror=()=>rej(new Error('leaflet'));document.head.appendChild(sc)})}
 const isDark=()=>S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
 function radarShell(){return `<div id="radar"><div id="map" role="img" aria-label="Radar map"></div><div class="rmsg mono" id="rmsg">LOADING RADAR...</div><div class="rnote mono" id="rnote" hidden>RADAR COVERS THE US ONLY</div>
-<div class="rleg mono" id="rleg"><div class="bar"></div><div class="lr"><span>LIGHT</span><span>HEAVY</span></div><div class="hint">CLEAR MAP = NO RAIN OR SNOW</div></div>
+<div class="rleg mono" id="rleg"><div class="bar"></div><div class="lr"><span>LIGHT</span><span>HEAVY</span></div><div class="hint">CLEAR MAP = NO RAIN OR SNOW</div><button class="rsrc mono" id="rsrc" data-act="rsrc">SOURCE</button></div>
 <div class="rctl" id="rctl" hidden><button class="icon-btn go" id="rplay" data-act="rplay" aria-label="Play">${svgi(UI.play)}</button><div class="rmid"><input type="range" id="rrange" min="0" max="0" value="0" aria-label="Radar time"><div class="mono" id="rlbl"></div></div><button class="icon-btn" data-act="rcenter" aria-label="Center on place">${svgi(UI.locate)}</button></div></div>`}
 function destroyRadar(){clearTimeout(RD.timer);RD.playing=false;if(RD.map){try{RD.map.remove()}catch(e){}RD.map=null}RD.layers=[];RD.frames=[]}
 function radarFail(txt){const m=$('#rmsg');if(m){m.hidden=false;m.innerHTML=esc(txt)+'<button class="btn sm" data-act="rretry">RETRY</button>'}}
 const IEM='https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/';
-const RNAMES=['nexrad-n0q','nexrad-n0q-900913'];
 const rUrl=(base,off)=>`${IEM}${base}${off?'-m'+pad(off)+'m':''}/{z}/{x}/{y}.png`;
+const wmsT=off=>new Date(Math.floor((Date.now()-off*60000-180000)/300000)*300000).toISOString().replace(/\.\d{3}Z$/,'Z');
 const inUS=p=>p.lat>=17&&p.lat<=72&&p.lon>=-170&&p.lon<=-60;
+const RSRC=[
+ {name:'IEM TILES A',mk:f=>L.tileLayer(rUrl('nexrad-n0q-900913',f.off),{opacity:0,zIndex:5,maxNativeZoom:9,maxZoom:10})},
+ {name:'IEM TILES B',mk:f=>L.tileLayer(rUrl('nexrad-n0q',f.off),{opacity:0,zIndex:5,maxNativeZoom:9,maxZoom:10})},
+ {name:'IEM WMS',mk:f=>L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q-t.cgi',{opacity:0,zIndex:5,layers:'nexrad-n0q-wmst',format:'image/png',transparent:true,time:wmsT(f.off),maxZoom:10})},
+ {name:'NOAA WMS',single:true,mk:()=>L.tileLayer.wms('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows',{opacity:0,zIndex:5,layers:'conus_bref_qcd',format:'image/png',transparent:true,version:'1.3.0',maxZoom:10})}
+];
+function rnote(t,ms){const n=$('#rnote'),p=cur();if(!n)return;n.textContent=t;n.hidden=false;clearTimeout(RD.nt);if(ms)RD.nt=setTimeout(()=>{if(!$('#rnote'))return;n.textContent='RADAR COVERS THE US ONLY';n.hidden=!!(p&&inUS(p))},ms)}
+function paintSrc(){const b=$('#rsrc');if(b)b.textContent='SOURCE '+((RD.src||0)+1)+'/'+RSRC.length+' \u00B7 '+RSRC[RD.src||0].name+' \u25B8'}
+function buildSource(n){const map=RD.map;if(!map)return;clearTimeout(RD.timer);RD.playing=false;RD.layers.forEach(l=>map.removeLayer(l));RD.src=n;RD.warned=false;const src=RSRC[n];
+  RD.frames=src.single?[{off:0}]:Array.from({length:12},(_,i)=>({off:55-i*5}));RD.ok=0;RD.err=0;
+  RD.layers=RD.frames.map(f=>{const l=src.mk(f).addTo(map);l.on('tileload',()=>{RD.ok++});
+    l.on('tileerror',()=>{RD.err++;if(RD.err>=6&&!RD.ok&&!RD.warned&&RD.src===n){RD.warned=true;if(RD.auto&&n<RSRC.length-1){buildSource(n+1);return}rnote('SOURCE '+(n+1)+' NOT LOADING. TAP SOURCE TO TRY ANOTHER')}});return l});
+  const rg=$('#rrange');if(rg){rg.max=RD.frames.length-1;rg.disabled=!!src.single}const pb=$('#rplay');if(pb)pb.disabled=!!src.single;
+  RD.i=RD.frames.length-1;showFrame(RD.i);paintPlay();paintSrc();
+  if(!src.single)RD.timer=setTimeout(()=>{if(RD.map)rplay(true)},2200)}
 async function initRadar(){const p=cur(),msg=$('#rmsg');if(!p)return;let step='map library';
   try{await loadLeaflet();step='map';
     if(tab!=='radar'||!$('#map'))return;
-    RD.frames=Array.from({length:12},(_,i)=>({off:55-i*5}));RD.wms=false;RD.ni=0;RD.ok=0;RD.err=0;
     const map=RD.map=L.map('map',{zoomControl:false,minZoom:3,maxZoom:10,zoomSnap:.5}).setView([p.lat,p.lon],6);
     map.attributionControl.setPrefix(false);map.attributionControl.setPosition('topright');L.control.zoom({position:'topleft'}).addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:isDark()?'basemap-dark':'basemap',attribution:'\u00A9 OpenStreetMap \u00B7 NOAA NEXRAD'}).addTo(map);
     step='radar';
-    RD.layers=RD.frames.map(f=>{const l=L.tileLayer(rUrl(RNAMES[0],f.off),{opacity:0,maxNativeZoom:9,maxZoom:10,zIndex:5}).addTo(map);
-      l.on('tileload',()=>{RD.ok++});
-      l.on('tileerror',()=>{RD.err++;if(RD.err>=5&&!RD.ok){RD.err=0;if(RD.ni<RNAMES.length-1){RD.ni++;RD.layers.forEach((x,k)=>x.setUrl(rUrl(RNAMES[RD.ni],RD.frames[k].off)))}else useWms()}});return l});
     L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',weight:2,fillColor:'#D97757',fillOpacity:1}).addTo(map);
-    const rg=$('#rrange');rg.max=RD.frames.length-1;RD.i=RD.frames.length-1;showFrame(RD.i);
-    msg.hidden=true;$('#rctl').hidden=false;$('#rnote').hidden=inUS(p);
-    RD.timer=setTimeout(()=>{if(RD.map)rplay(true)},2200)}
+    RD.layers=[];RD.auto=S.rsrc==null;buildSource(S.rsrc!=null&&S.rsrc<RSRC.length?S.rsrc:0);
+    msg.hidden=true;$('#rctl').hidden=false;$('#rnote').hidden=inUS(p)}
   catch(e){destroyRadar();radarFail((navigator.onLine?'RADAR UNAVAILABLE':'RADAR NEEDS A CONNECTION')+' ('+step.toUpperCase()+')')}}
-function useWms(){if(!RD.map||RD.wms)return;RD.wms=true;clearTimeout(RD.timer);RD.playing=false;RD.layers.forEach(l=>RD.map.removeLayer(l));RD.frames=[{off:0}];RD.werr=0;RD.wok=0;
-  const l=L.tileLayer.wms('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows',{layers:'conus_bref_qcd',format:'image/png',transparent:true,version:'1.3.0',zIndex:5,maxZoom:10}).addTo(RD.map);
-  l.on('tileload',()=>{RD.wok=1});l.on('tileerror',()=>{RD.werr++;if(RD.werr>=5&&!RD.wok){const n=$('#rnote');if(n){n.textContent='RADAR TILES NOT LOADING';n.hidden=false}}});
-  RD.layers=[l];const rg=$('#rrange');if(rg){rg.max=0;rg.disabled=true}const pb=$('#rplay');if(pb)pb.disabled=true;RD.i=0;paintPlay();showFrame(0)}
 function showFrame(i){RD.layers.forEach((l,k)=>l.setOpacity(k===i?.75:0));const f=RD.frames[i],rg=$('#rrange');if(!f||!rg)return;rg.value=i;
-  const t=Math.floor((Date.now()-f.off*60000)/300000)*300000;$('#rlbl').textContent=RD.wms?'LATEST SCAN \u00B7 NOAA':clock(t)+' \u00B7 '+(f.off?f.off+' MIN AGO':'LATEST')}
+  const t=Math.floor((Date.now()-f.off*60000)/300000)*300000;$('#rlbl').textContent=RSRC[RD.src||0].single?'LATEST SCAN \u00B7 NOAA':clock(t)+' \u00B7 '+(f.off?f.off+' MIN AGO':'LATEST')}
 function paintPlay(){const b=$('#rplay');if(b){b.innerHTML=svgi(RD.playing?UI.pause:UI.play);b.setAttribute('aria-label',RD.playing?'Pause':'Play')}}
 function rplay(on){RD.playing=on;clearTimeout(RD.timer);paintPlay();if(!on)return;
   const step=()=>{if(!RD.playing||!RD.map)return;if(!document.hidden){RD.i=(RD.i+1)%RD.frames.length;showFrame(RD.i)}RD.timer=setTimeout(step,RD.i===RD.frames.length-1?1600:650)};RD.timer=setTimeout(step,500)}
@@ -536,6 +543,7 @@ async function act(a,el){switch(a){
   case 'del':removePlace(+el.dataset.i);break;
   case 'add':{const r=RES[+el.dataset.i];if(!r)break;addPlace(r);closeSheet();tab='now';BQ.i=0;render(true);refresh(true);break}
   case 'locate':case 'here':{const ok=await useHere(false);if(ok){closeSheet();tab='now';BQ.i=0;render(true);refresh(true)}break}
+  case 'rsrc':{if(!RD.map)break;const n=((RD.src||0)+1)%RSRC.length;S.rsrc=n;save();RD.auto=false;buildSource(n);rnote('SOURCE '+(n+1)+': '+RSRC[n].name,2500);break}
   case 'rplay':rplay(!RD.playing);break;
   case 'rcenter':{const p=cur();if(RD.map&&p)RD.map.setView([p.lat,p.lon],6);break}
   case 'rretry':{const m=$('#rmsg');if(m)m.textContent='LOADING RADAR...';initRadar();break}
