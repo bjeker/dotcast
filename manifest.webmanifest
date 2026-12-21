@@ -1,13 +1,13 @@
 {
-  "name": "Dotcast",
-  "short_name": "Dotcast",
+  "name": "dotcast",
+  "short_name": "dotcast",
   "description": "A calm weather app with a dot-matrix flip board. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4F1EA",
-  "theme_color": "#F4F1EA",
+  "background_color": "#0F0F0E",
+  "theme_color": "#0F0F0E",
   "categories": ["weather"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

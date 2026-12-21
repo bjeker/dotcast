@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dotcast</title>
+<title>dotcast</title>
 <meta name="description" content="A calm weather app with a dot-matrix flip board. Works offline.">
 <meta name="theme-color" content="#F4F1EA" id="tc">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Dotcast">
+<meta name="apple-mobile-web-app-title" content="dotcast">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -95,6 +95,11 @@ nav button.on{background:var(--ink);color:var(--bg)}
 .tile .arrow{position:absolute;right:12px;top:12px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--acc)}
 .tile .arrow svg{width:16px;height:16px;stroke-width:2}
 .dotbar{display:block;margin:10px 0 0;flex:none}
+.tile.wide{grid-column:1/-1;min-height:0}
+.prow{display:grid;grid-template-columns:54px 44px 1fr;align-items:center;gap:10px;margin:2px 0 4px}
+.prow .dotbar{margin:0}
+.prow .mono{margin:0}
+.tile .v small{text-transform:none}
 
 /* rows */
 .row{display:flex;gap:12px;align-items:center;padding:12px 14px;background:var(--surf);border:1px solid var(--line);border-radius:18px;margin-bottom:8px;width:100%;text-align:left}
@@ -169,7 +174,7 @@ button.row{cursor:pointer}
 <div class="scrim" id="scrim" data-act="close"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="pop" id="pop" role="alertdialog" aria-modal="true"><div class="pop-card"><div class="pop-msg" id="pop-msg"></div><div class="pop-btns" id="pop-btns"></div></div></div>
-<noscript>Dotcast needs JavaScript.</noscript>
+<noscript>dotcast needs JavaScript.</noscript>
 
 <script>
 'use strict';
@@ -286,13 +291,14 @@ function tip(w){const c=w.current,d=w.daily,code=c.weather_code,r=rainInfo(w);
   if(d.uv_index_max[0]>=6&&c.is_day)return 'WEAR SUNSCREEN';
   if(code<=1)return 'NICE OUT THERE, ENJOY IT';
   return 'A GOOD DAY TO BE OUTSIDE'}
-function boardCards(p,w){const c=w.current,d=w.daily,u=isF()?'F':'C',desc=cinfo(c.weather_code)[0],out=[];
+function boardCards(p,w,aq){const c=w.current,d=w.daily,u=isF()?'F':'C',desc=cinfo(c.weather_code)[0],out=[];
   const sr=d.sunrise[0],ss=d.sunset[0],mins=Math.round((new Date(ss)-new Date(sr))/60000),r=rainInfo(w);
   out.push(mixCard([[p.name,1],['\n',0],[desc,0],['\n',0],[T(c.temperature_2m)+'\u00B0 '+u,0],['\n',0],['FEELS LIKE '+T(c.apparent_temperature)+'\u00B0',0]]));
   out.push(mixCard([['TODAY:',1],['\n',0],['HIGH '+T(d.temperature_2m_max[0])+'\u00B0',0],['\n',0],['LOW '+T(d.temperature_2m_min[0])+'\u00B0',0],['\n',0],[r.txt,1]]));
   out.push(mixCard([['WIND:',1],['\n',0],[SPD(c.wind_speed_10m)+' '+SU(),0],['\n',0],['FROM THE '+compass(c.wind_direction_10m),0],['\n',0],['GUSTS UP TO '+SPD(c.wind_gusts_10m),0]]));
   out.push(mixCard([['SUN:',1],['\n',0],['RISE '+fmtT(sr),0],['\n',0],['SET '+fmtT(ss),0],['\n',0],[Math.floor(mins/60)+' HRS '+(mins%60)+' MIN LIGHT',0]]));
-  out.push(mixCard([['AIR:',1],['\n',0],['HUMIDITY '+Math.round(c.relative_humidity_2m)+'%',0],['\n',0],['UV INDEX:',1],['\n',0],[Math.round(d.uv_index_max[0])+' '+uvName(d.uv_index_max[0]),0]]));
+  out.push(mixCard([['DETAILS:',1],['\n',0],['HUMIDITY '+Math.round(c.relative_humidity_2m)+'%',0],['\n',0],['UV INDEX:',1],['\n',0],[Math.round(d.uv_index_max[0])+' '+uvName(d.uv_index_max[0]),0]]));
+  if(aq&&aq.us_aqi!=null){const a=Math.round(aq.us_aqi),pol=pollen(aq).sort((x,y)=>y[1]-x[1]);out.push(mixCard([['AIR QUALITY:',1],['\n',0],['AQI '+a+' '+aqCat(a)[0],0],['\n',0],[pol.length?'POLLEN:':'DUST:',1],['\n',0],[pol.length?pol[0][0]+' '+plv(pol[0][1])[0]:Math.round(aq.dust||0)+' UG/M3',0]]))}
   out.push(mixCard([['TIP:',1],['\n',0],[tip(w),0]]));
   return out.filter(Boolean)}
 const msgCard=(a,b)=>mixCard([[a,1],['\n',0],[b||'',0]]);
@@ -300,8 +306,9 @@ const msgCard=(a,b)=>mixCard([[a,1],['\n',0],[b||'',0]]);
 /* ---------- network ---------- */
 async function jget(url,ms=9000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
-async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&Date.now()-c.t<600000)return c;
-  try{const data=await jget(wxURL(p));if(!data||!data.current)throw 0;const rec={t:Date.now(),data};WX[p.id]=rec;LS.set('dotcast.wx.'+p.id,rec);offline=false;return rec}
+const aqURL=p=>`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&current=us_aqi,pm2_5,pm10,ozone,dust,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=auto`;
+async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&Date.now()-c.t<600000)return c;
+  try{const [data,aq]=await Promise.all([jget(wxURL(p)),jget(aqURL(p),8000).then(x=>x&&x.current?x.current:null).catch(()=>null)]);if(!data||!data.current)throw 0;const rec={t:Date.now(),data,aq};WX[p.id]=rec;LS.set('dotcast.wx.'+p.id,rec);offline=false;return rec}
   catch(e){offline=true;return c}}
 async function refresh(force){const p=cur();if(!p)return;loading++;paintHeader();
   const had=cached(p.id);const rec=await loadWx(p,force);loading--;
@@ -355,7 +362,7 @@ async function doSearch(v){const out=$('#res');if(!out)return;v=v.trim();if(v.le
   catch(e){if(seq===qSeq)out.innerHTML='<div class="mono" style="padding:8px 4px">'+(navigator.onLine?'COULD NOT SEARCH':'YOU ARE OFFLINE')+'</div>'}}
 
 /* ---------- views ---------- */
-function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let date='',ttl='Dotcast',sub='';
+function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let date='',ttl='dotcast',sub='';
   if(w){const d=new Date(w.current.time.slice(0,10)+'T12:00:00');date=DOW[d.getDay()]+' '+pad(d.getDate())+' '+MON[d.getMonth()]}
   const status=loading?'UPDATING...':rec?((offline||!navigator.onLine)?'OFFLINE \u00B7 '+clock(rec.t):'UPDATED '+clock(rec.t)):((offline||!navigator.onLine)?'OFFLINE':'');
   if(tab==='week'){ttl='Week ahead';sub=p?p.name:''}
@@ -367,6 +374,25 @@ function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let dat
 function paintNav(){const t=[['now','NOW',UI.now],['week','WEEK',UI.week],['places','PLACES',UI.places]];
   $('#nav').innerHTML=t.map(([k,l,i])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}" aria-label="${l}" ${tab===k?'aria-current="page"':''}>${svgi(i)}<span>${l}</span></button>`).join('')}
 function dotbar(v,max,n){const on=Math.max(0,Math.min(n,Math.round(v/max*n)));let c='';for(let i=0;i<n;i++)c+=`<circle cx="${i*10+4}" cy="4" r="3"${i<on?' style="fill:var(--acc)"':' style="fill:var(--ink)" opacity=".15"'}/>`;return `<svg class="dotbar" width="${n*10-2}" height="8" viewBox="0 0 ${n*10-2} 8" aria-hidden="true">${c}</svg>`}
+/* ---------- air quality + allergies ---------- */
+const aqCat=a=>a<=50?['GOOD','GOOD']:a<=100?['MODERATE','MODERATE']:a<=150?['SENSITIVE','UNHEALTHY FOR SENSITIVE GROUPS']:a<=200?['UNHEALTHY','UNHEALTHY']:a<=300?['V UNHEALTHY','VERY UNHEALTHY']:['HAZARDOUS','HAZARDOUS'];
+const plv=v=>v<1?['NONE',0]:v<20?['LOW',1]:v<60?['MODERATE',2]:v<120?['HIGH',3]:['VERY HIGH',4];
+function pollen(aq){const v=ks=>{const a=ks.map(k=>aq[k+'_pollen']).filter(x=>typeof x==='number');return a.length?Math.max(...a):null};
+  return [['TREE',v(['alder','birch','olive'])],['GRASS',v(['grass'])],['WEED',v(['mugwort','ragweed'])]].filter(x=>x[1]!=null)}
+function spreadNote(w){const c=w.current;
+  if(c.precipitation>0.1||[51,53,55,61,63,65,80,81,82,95,96,99].includes(c.weather_code))return 'RAIN WASHES POLLEN AND DUST OUT OF THE AIR';
+  if(c.wind_speed_10m>=20&&c.relative_humidity_2m<50)return 'DRY AND WINDY: POLLEN AND DUST TRAVEL FAR';
+  if(c.relative_humidity_2m>=80)return 'VERY HUMID: DAMP AIR CAN BRING MOLD';
+  return 'MILD CONDITIONS FOR POLLEN SPREAD'}
+function airHTML(rec){const aq=rec.aq;if(!aq||aq.us_aqi==null)return '<div class="tile wide"><div class="mono">AIR QUALITY</div><div class="v" style="font-size:18px">Not available right now</div><div class="s mono">TRY REFRESHING WHEN ONLINE</div></div>';
+  const a=Math.round(aq.us_aqi),cat=aqCat(a),pol=pollen(aq),n=x=>x==null?'-':Math.round(x);
+  const tile=(l,v,sub,extra)=>`<div class="tile"><div class="mono">${l}</div><div class="v">${v}</div>${extra||''}<div class="s mono">${sub||''}</div></div>`;
+  const pr=pol.length?pol.map(([k,v])=>{const [l,i]=plv(v);return `<div class="prow"><span class="mono">${k}</span>${dotbar(i,4,4)}<span class="mono">${l} \u00B7 ${Math.round(v)}</span></div>`}).join(''):'<div class="v" style="font-size:18px;line-height:1.3">No pollen count for this area</div>';
+  return `<div class="tiles">${tile('AIR QUALITY',a+'<small>AQI</small>',cat[1],dotbar(a,150,10))}
+${tile('PARTICLES',n(aq.pm2_5)+'<small>\u00B5G/M\u00B3</small>','PM2.5 \u00B7 PM10 '+n(aq.pm10))}
+${tile('DUST',n(aq.dust)+'<small>\u00B5G/M\u00B3</small>',aq.dust>=50?'ELEVATED':'LOW')}
+${tile('OZONE',n(aq.ozone)+'<small>\u00B5G/M\u00B3</small>',aq.ozone>=180?'ELEVATED':'LOW')}
+<div class="tile wide"><div class="mono">POLLEN</div>${pr}<div class="s mono">${spreadNote(rec.data)}</div>${pol.length?'<div class="mono" style="margin-top:6px;font-size:9px;opacity:.8">GRAINS/M\u00B3 \u00B7 LEVELS ARE APPROXIMATE</div>':'<div class="mono" style="margin-top:6px;font-size:9px;opacity:.8">POLLEN DATA COVERS EUROPE ONLY</div>'}</div></div>`}
 const COL=58;
 function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n&&i0+i<H.time.length;i++){const k=i0+i;rows.push({time:H.time[k],t:i?H.temperature_2m[k]:w.current.temperature_2m,c:H.weather_code[k],day:H.is_day[k],p:H.precipitation_probability[k]})}
   const lo=Math.min(...rows.map(r=>r.t)),hi=Math.max(...rows.map(r=>r.t)),rg=Math.max(hi-lo,1),ch=46,y=t=>8+(1-(t-lo)/rg)*(ch-16),W=rows.length*COL;
@@ -397,11 +423,12 @@ ${tile('SUNSET',fmtT(d.sunset[0]).replace(/ (AM|PM)/,'<small>$1</small>'),'')}
 function emptyHTML(){return `<div class="empty">${dot('NO PLACE',30)}<p>Allow your location or search for a city to see the forecast.</p><button class="btn pri" data-act="here">USE MY LOCATION</button><button class="btn" data-act="new">SEARCH</button></div>`}
 function nowHTML(p,rec){if(!rec)return `<div class="hero"><div class="hero-t">${dot('--\u00B0',96)}</div></div><div class="board" id="board" data-act="boardnext" role="img"></div><div class="skel"></div><div class="skel"></div>`;
   const w=rec.data,c=w.current,d=w.daily,s=T(c.temperature_2m)+'\u00B0',h=s.length<=3?96:s.length===4?78:64,desc=nice(cinfo(c.weather_code)[0]);
-  const cards=boardCards(p,w);
+  const cards=boardCards(p,w,rec.aq);
   return `<section class="hero"><div class="hero-t">${dot(s,h)}<span class="mono u">${isF()?'F':'C'}</span></div><div class="hero-i">${wicon(c.weather_code,c.is_day?1:0)}</div>
 <div class="hero-d"><div class="cond">${esc(desc)}</div><div class="mono">FEELS ${T(c.apparent_temperature)}\u00B0 \u00B7 H ${T(d.temperature_2m_max[0])}\u00B0 \u00B7 L ${T(d.temperature_2m_min[0])}\u00B0</div></div></section>
 ${S.board?`<div class="board" id="board" data-act="boardnext" role="img"></div><div class="bdots" id="bdots" aria-hidden="true">${cards.map((_,i)=>`<i class="${i===BQ.i%cards.length?'on':''}"></i>`).join('')}</div>`:''}
 <div class="sec"><span class="mono">NEXT 24 HOURS</span></div>${hourlyHTML(w)}
+<div class="sec"><span class="mono">AIR AND ALLERGIES</span></div>${airHTML(rec)}
 <div class="sec"><span class="mono">DETAILS</span></div>${tilesHTML(w)}`}
 function weekHTML(p,rec){if(!rec)return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   const d=rec.data.daily,n=d.time.length,mx=Math.max(...d.temperature_2m_max),mn=Math.min(...d.temperature_2m_min),rg=Math.max(mx-mn,1);
@@ -432,8 +459,8 @@ function render(anim){paintHeader();paintNav();const m=$('#main'),p=cur(),rec=p&
 function boardNone(){BQ.rows=null}
 function paintBoard(p,rec,anim){if(!$('#board'))return;
   if(!rec){boardShow(msgCard(loading?'LOADING':offline?'NO SIGNAL':'HELLO',loading?'WEATHER...':offline?'TAP REFRESH':''),false);return}
-  const cards=boardCards(p,rec.data);if(!cards.length)return;const i=BQ.i%cards.length;boardShow(cards[i],!!anim,false)}
-function nextCard(sound){const p=cur(),rec=p&&cached(p.id);if(!p||!rec||BQ.busy||!$('#board'))return;const cards=boardCards(p,rec.data);if(!cards.length)return;
+  const cards=boardCards(p,rec.data,rec.aq);if(!cards.length)return;const i=BQ.i%cards.length;boardShow(cards[i],!!anim,false)}
+function nextCard(sound){const p=cur(),rec=p&&cached(p.id);if(!p||!rec||BQ.busy||!$('#board'))return;const cards=boardCards(p,rec.data,rec.aq);if(!cards.length)return;
   BQ.i=(BQ.i+1)%cards.length;const dots=$('#bdots');if(dots)[...dots.children].forEach((e,k)=>e.classList.toggle('on',k===BQ.i));boardShow(cards[BQ.i],true,sound)}
 
 /* ---------- theme ---------- */

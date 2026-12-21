@@ -1,4 +1,4 @@
-# Dotcast
+# dotcast
 
 A small installable weather app (PWA) with a dot-matrix flip board. No build step, no API key, no dependencies.
 
