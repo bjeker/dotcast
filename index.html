@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dotcast</title>
+<meta name="description" content="A calm weather app with a dot-matrix flip board. Works offline.">
+<meta name="theme-color" content="#F4F1EA" id="tc">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dotcast">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F1EA;--surf:#FBFAF6;--ink:#1B1A17;--mut:#8C867A;--line:#DCD6C8;--dot:#D9D3C5;--acc:#D97757;
+  --serif:"Source Serif 4","Iowan Old Style",Georgia,serif;
+  --mono:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+:root[data-theme=dark]{--bg:#0F0F0E;--surf:#171716;--ink:#F1EEE6;--mut:#7C776D;--line:#2B2A27;--dot:#1E1D1B}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0F0F0E;--surf:#171716;--ink:#F1EEE6;--mut:#7C776D;--line:#2B2A27;--dot:#1E1D1B}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{background-image:radial-gradient(var(--dot) 1px,transparent 1.4px);background-size:18px 18px;background-position:9px 9px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:640px;margin:0 auto;position:relative;overflow:hidden}
+header{padding:calc(env(safe-area-inset-top) + 16px) 20px 8px;display:flex;align-items:flex-end;gap:10px}
+.hd-l{flex:1;min-width:0}
+.hd-date{margin-bottom:6px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-date .live{color:var(--acc)}
+h1.ttl{margin:0;font:600 32px/1.12 var(--serif);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd-sub{margin-top:4px}
+.icon-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surf);display:grid;place-items:center;position:relative;flex:none}
+.icon-btn.sm{width:36px;height:36px}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.spin svg{animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.acc{color:var(--acc)}
+.dm{display:block}
+main{flex:1;overflow-y:auto;padding:10px 16px 160px;-webkit-overflow-scrolling:touch}
+nav{position:absolute;bottom:0;left:0;right:0;padding:24px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--bg) 40%);pointer-events:none}
+nav .bar{pointer-events:auto;display:flex;gap:4px;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:6px}
+nav button{flex:1;border:0;background:none;border-radius:999px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mut)}
+nav button span{font-family:var(--mono);font-size:9px;letter-spacing:.1em}
+nav button.on{background:var(--ink);color:var(--bg)}
+.fab{position:absolute;right:20px;bottom:calc(env(safe-area-inset-bottom) + 92px);width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:5}
+.fab svg{width:26px;height:26px;stroke-width:2}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:6px 4px 14px}
+.hero-t{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.hero-t .u{margin-top:4px}
+.hero-i{color:var(--acc)}
+.hero-i svg{width:68px;height:68px;stroke-width:1.35;display:block}
+.hero-d{grid-column:1/-1}
+.cond{font:600 22px/1.2 var(--serif);margin-bottom:4px}
+
+/* board */
+.board{background:#0A0A09;border-radius:20px;padding:14px 16px 12px;border:1px solid #2a2a26;box-shadow:inset 0 0 0 3px #141412;margin:2px 0 8px;cursor:pointer;-webkit-user-select:none;user-select:none;min-height:150px}
+.board svg{display:block;width:100%;height:auto;filter:drop-shadow(0 0 2.5px #ffffff22)}.board svg+svg{margin-top:8px}
+.bdots{display:flex;justify-content:center;gap:6px;margin:0 0 6px}
+.bdots i{width:5px;height:5px;border-radius:50%;background:var(--mut);opacity:.35;transition:opacity .2s,background .2s}
+.bdots i.on{background:var(--acc);opacity:1}
+
+/* sections / cards */
+.sec{display:flex;justify-content:space-between;align-items:center;margin:20px 4px 8px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:14px 0 12px;overflow:hidden}
+.hs{overflow-x:auto;scrollbar-width:none;padding:0 6px}
+.hs::-webkit-scrollbar{display:none}
+.hcol{display:flex;flex-direction:column;align-items:center;width:58px;flex:none}
+.hrow{display:flex}
+.hrow .mono{font-size:10px;width:58px;text-align:center;flex:none;color:var(--mut)}
+.hrow .mono.now{color:var(--acc)}
+.hrow .ico{width:58px;display:grid;place-items:center;flex:none;height:34px}
+.hrow .ico svg{width:24px;height:24px}
+.hrow .tmp{width:58px;text-align:center;font:600 17px/1.2 var(--serif);flex:none}
+.hrow .pop{width:58px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--acc);flex:none;height:14px}
+.hchart{display:block;overflow:visible}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:13px 14px;min-height:104px;display:flex;flex-direction:column;position:relative}
+.tile .mono{margin-bottom:6px}
+.tile .v{font:600 26px/1.1 var(--serif)}
+.tile .v small{font:400 13px var(--mono);letter-spacing:.04em;color:var(--mut);margin-left:3px}
+.tile .s{margin-top:auto;padding-top:8px}
+.tile .arrow{position:absolute;right:12px;top:12px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--acc)}
+.tile .arrow svg{width:16px;height:16px;stroke-width:2}
+.dotbar{display:block;margin:10px 0 0;flex:none}
+
+/* rows */
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;background:var(--surf);border:1px solid var(--line);border-radius:18px;margin-bottom:8px;width:100%;text-align:left}
+button.row{cursor:pointer}
+.row.on{border-color:var(--acc)}
+.grow{flex:1;min-width:0}
+.t{font:600 18px/1.25 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--mut);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk{display:grid;grid-template-columns:46px 36px 1fr;align-items:center;gap:10px;padding:11px 14px}
+.wk .d{line-height:1.3}
+.wk .d b{font:700 11px var(--mono);letter-spacing:.08em}
+.wk .i{display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--ink)}
+.wk .i svg{width:24px;height:24px}
+.wk .i span{font:10px var(--mono);color:var(--acc);height:12px}
+.rng{display:grid;grid-template-columns:30px 1fr 30px;align-items:center;gap:8px;font:600 16px var(--serif)}
+.rng .lo{color:var(--mut);text-align:right}
+.trk{display:flex;justify-content:space-between;align-items:center}
+.trk i{width:5px;height:5px;border-radius:50%;background:var(--ink);opacity:.13}
+.trk i.on{background:var(--acc);opacity:1}
+.lead{font:400 19px/1.4 var(--serif);margin:4px 4px 6px}
+.lead em{font-style:normal;color:var(--acc)}
+.pl-t{display:flex;align-items:center;gap:8px}
+.pl-t svg{width:14px;height:14px;color:var(--acc);flex:none}
+.pl-r{display:flex;align-items:center;gap:10px;color:var(--ink)}
+.pl-r .ico svg{width:22px;height:22px;color:var(--mut)}
+.empty{text-align:center;padding:40px 0 10px;color:var(--mut)}
+.empty .dm{margin:0 auto 18px}
+.empty p{margin:0 auto 18px;max-width:260px;font:400 17px/1.45 var(--serif);color:var(--ink)}
+.empty .btn{margin:4px}
+.skel{height:92px;border-radius:18px;border:1px dashed var(--line);margin-bottom:8px}
+
+/* buttons / forms */
+.btn{border:1px solid var(--ink);background:none;padding:11px 18px;border-radius:999px;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.full{width:100%}
+.btn.sm{padding:8px 14px}
+.sq{width:100%;padding:14px 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);outline:none}
+.sq:focus{border-color:var(--acc)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--mut)}
+.seg button.on{background:var(--ink);color:var(--bg)}
+
+/* sheet + popup */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:calc(100dvh - 16px - env(safe-area-inset-top));background:var(--surf);border-radius:28px 28px 0 0;border:1px solid var(--line);border-bottom:0;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;z-index:21}
+.sheet.on{transform:none}
+.sheet.tall{height:72dvh}
+.grab{width:38px;height:4px;border-radius:4px;background:var(--line);margin:10px auto 4px;flex:none}
+.sh-top{padding:8px 18px 4px;flex:none;display:flex;gap:10px;align-items:center}
+.sh-body{flex:1;overflow-y:auto;padding:8px 18px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:12px}
+.sh-body>*{flex:none}
+.set h4{margin:8px 0 0;font-weight:400}
+.set p{margin:8px 0 0;color:var(--mut);font-size:13px}
+.set a{color:var(--acc)}
+.pop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s}
+.pop.on{opacity:1;pointer-events:auto}
+.pop-card{width:100%;max-width:320px;background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:22px 20px 16px;box-shadow:0 18px 50px rgba(0,0,0,.35);transform:scale(.94);transition:transform .18s}
+.pop.on .pop-card{transform:none}
+.pop-msg{font-family:var(--mono);font-size:12px;letter-spacing:.06em;line-height:1.6;text-transform:uppercase;text-align:center;padding:6px 4px 18px;white-space:pre-line}
+.pop-btns{display:flex;gap:10px}.pop-btns .btn{flex:1}
+@media (prefers-reduced-motion:reduce){.icon-btn.spin svg{animation:none}.sheet,.scrim,.pop,.pop-card{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hd"></header>
+  <main id="main"></main>
+  <button class="fab" data-act="new" aria-label="Add a place"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <nav><div class="bar" id="nav"></div></nav>
+</div>
+<div class="scrim" id="scrim" data-act="close"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="pop" id="pop" role="alertdialog" aria-modal="true"><div class="pop-card"><div class="pop-msg" id="pop-msg"></div><div class="pop-btns" id="pop-btns"></div></div></div>
+<noscript>Dotcast needs JavaScript.</noscript>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const DOW=['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const LONGDOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const deburr=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+/* ---------- state ---------- */
+let S=Object.assign({places:[],sel:null,units:'auto',theme:'auto',flip:true,board:true},LS.get('dotcast.s',{}));
+const save=()=>LS.set('dotcast.s',S);
+let tab='now',loading=0,offline=false,sheetOpen=false,RES=[],DEFER=null;
+const WX={};
+const cur=()=>S.places.find(p=>p.id===S.sel)||S.places[0]||null;
+const cached=id=>WX[id]||(WX[id]=LS.get('dotcast.wx.'+id,null));
+
+/* ---------- units ---------- */
+const isF=()=>S.units==='f'||(S.units==='auto'&&(/^en-US/i.test(navigator.language||'')||(Intl.DateTimeFormat().resolvedOptions().timeZone||'').startsWith('America/')));
+const use12=(()=>{try{return !!new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions().hour12}catch(e){return true}})();
+const T=c=>Math.round(isF()?c*9/5+32:c);
+const SPD=k=>Math.round(isF()?k*.621371:k);
+const SU=()=>isF()?'MPH':'KMH';
+const PRS=h=>isF()?(h*.02953).toFixed(2):String(Math.round(h));
+const PRU=()=>isF()?'INHG':'HPA';
+const PRC=mm=>isF()?(mm/25.4).toFixed(2)+' IN':(Math.round(mm*10)/10)+' MM';
+const fmtH=iso=>{const h=+iso.slice(11,13);return use12?(h%12||12)+' '+(h<12?'AM':'PM'):pad(h)+':00'};
+const fmtT=iso=>{const h=+iso.slice(11,13),m=iso.slice(14,16);return use12?(h%12||12)+':'+m+' '+(h<12?'AM':'PM'):pad(h)+':'+m};
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).toUpperCase();
+const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(d/45)%8];
+const uvName=u=>u<3?'LOW':u<6?'MODERATE':u<8?'HIGH':u<11?'VERY HIGH':'EXTREME';
+const nice=s=>s.charAt(0)+s.slice(1).toLowerCase();
+
+/* ---------- weather codes + icons ---------- */
+const WC={0:['CLEAR SKY','clear'],1:['MOSTLY CLEAR','clear'],2:['PARTLY CLOUDY','partly'],3:['OVERCAST','cloud'],45:['FOG','fog'],48:['ICY FOG','fog'],
+51:['LIGHT DRIZZLE','drizzle'],53:['DRIZZLE','drizzle'],55:['HEAVY DRIZZLE','drizzle'],56:['FREEZING DRIZZLE','drizzle'],57:['FREEZING DRIZZLE','drizzle'],
+61:['LIGHT RAIN','rain'],63:['RAIN','rain'],65:['HEAVY RAIN','rain'],66:['FREEZING RAIN','rain'],67:['FREEZING RAIN','rain'],
+71:['LIGHT SNOW','snow'],73:['SNOW','snow'],75:['HEAVY SNOW','snow'],77:['SNOW GRAINS','snow'],80:['RAIN SHOWERS','rain'],81:['RAIN SHOWERS','rain'],82:['HEAVY SHOWERS','rain'],
+85:['SNOW SHOWERS','snow'],86:['SNOW SHOWERS','snow'],95:['THUNDERSTORM','storm'],96:['STORM AND HAIL','storm'],99:['STORM AND HAIL','storm']};
+const SNOWY=[71,73,75,77,85,86];
+const cinfo=c=>WC[c]||['WEATHER','cloud'];
+const CLOUD='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z';
+const CLOUD2='M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242';
+const IC={
+ clear:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+ moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+ partly:'<path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.947 12.65a4 4 0 0 0-5.925-4.128M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>',
+ pmoon:'<path d="M10.188 8.5A6 6 0 0 1 16 4a1 1 0 0 0 6 6 6 6 0 0 1-3 5.197M13 16a3 3 0 1 1 0 6H7a5 5 0 1 1 4.9-6Z"/>',
+ cloud:`<path d="${CLOUD}"/>`,
+ fog:`<path d="${CLOUD2}M16 17H7M17 21H9"/>`,
+ drizzle:`<path d="${CLOUD2}M8 19v1M8 14v1M16 19v1M16 14v1M12 21v1M12 16v1"/>`,
+ rain:`<path d="${CLOUD2}M16 14v6M8 14v6M12 16v6"/>`,
+ snow:`<path d="${CLOUD2}M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01"/>`,
+ storm:'<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973M13 12l-3 5h4l-3 5"/>'
+};
+const svgi=(p,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+function wicon(code,day){const k=cinfo(code)[1];const key=day===0&&k==='clear'?'moon':day===0&&k==='partly'?'pmoon':k;return svgi(IC[key])}
+const UI={
+ refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+ sliders:'<path d="M4 6h9M17 6h3M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ now:IC.partly,
+ week:'<path d="M8 3v4M16 3v4M4 10h16"/><rect x="4" y="5" width="16" height="15" rx="3"/>',
+ places:'<path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',
+ locate:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+ arrow:'<path d="M12 19V5M5 12l7-7 7 7"/>'
+};
+
+/* ---------- dot-matrix type (5x7) ---------- */
+const F={'0':'3E5149453E','1':'00427F4000','2':'4261514946','3':'2141454B31','4':'1814127F10','5':'2745454539','6':'3C4A494930','7':'0171090503','8':'3649494936','9':'064949291E',
+A:'7E1111117E',B:'7F49494936',C:'3E41414122',D:'7F4141413E',E:'7F49494941',F:'7F09090901',G:'3E4149497A',H:'7F0808087F',I:'00417F4100',J:'2040413F01',K:'7F08142241',L:'7F40404040',M:'7F020C027F',N:'7F0408107F',O:'3E4141413E',P:'7F09090906',Q:'3E4151215E',R:'7F09192946',S:'4649494931',T:'01017F0101',U:'3F4040403F',V:'1F2040201F',W:'3F4038403F',X:'6314081463',Y:'0708700807',Z:'6151494543',
+' ':'0000000000','.':'0060600000',':':'0036360000','-':'0808080808','/':'2010080402',',':'0050300000',"'":'0005030000','!':'00005F0000','?':'0201510906',
+'\u00B0':'0609090600','%':'2313086462','+':'08083E0808'};
+function dot(t,h=26){t=String(t).toUpperCase();const W=t.length*6-1;let c='';
+  [...t].forEach((ch,ci)=>{const g=F[ch]||F[' '];for(let x=0;x<5;x++){const col=parseInt(g.substr(x*2,2),16);for(let y=0;y<7;y++){const on=(col>>y)&1;c+=`<circle cx="${(ci*6+x)*4+2}" cy="${y*4+2}" r="1.55"${on?'':' opacity=".13"'}/>`}}});
+  return `<svg class="dm" viewBox="0 0 ${W*4} 28" style="height:${h}px;width:${(h*W/7).toFixed(1)}px" fill="currentColor" role="img" aria-label="${esc(t)}">${c}</svg>`}
+
+/* ---------- flip board ---------- */
+const BCOLS=18,BROWS=5,BSET='ABCDEFGHIKLMNOPRSTUWY';
+let BQ={i:0,busy:false,ctx:null,rows:null,mask:null,key:''};
+function bdRow(t,m){t=String(t).padEnd(BCOLS,' ');const W=BCOLS*6-1;let c='';[...t].forEach((ch,ci)=>{const g=F[ch]||F[' '],o=Array.isArray(m)?m[ci]:m,fl=o?'#FF7A3D':'#F4F1EA';for(let x=0;x<5;x++){const col=parseInt(g.substr(x*2,2),16);for(let y=0;y<7;y++)c+=`<circle cx="${(ci*6+x)*4+2}" cy="${y*4+2}" r="1.5" fill="${fl}"${(col>>y)&1?'':' opacity=".11"'}/>`}});return`<svg viewBox="0 0 ${W*4} 28" aria-hidden="true">${c}</svg>`}
+function boardPaint(rows,mask){const b=$('#board');if(!b||!rows)return;b.innerHTML=rows.map((r,i)=>bdRow(r,mask?mask[i]:false)).join('');b.setAttribute('aria-label',rows.join(' ').replace(/\s+/g,' ').trim())}
+function flipTick(){if(!S.flip)return;try{const C=BQ.ctx||(BQ.ctx=new (window.AudioContext||window.webkitAudioContext)());if(C.state==='suspended')C.resume();const n=C.sampleRate*0.012|0,buf=C.createBuffer(1,n,C.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=C.createBufferSource();s.buffer=buf;const f=C.createBiquadFilter();f.type='bandpass';f.frequency.value=2400;const g=C.createGain();g.gain.value=.22;s.connect(f);f.connect(g);g.connect(C.destination);s.start()}catch(e){}}
+function boardShow(card,anim,sound){if(!card)return;const to=card.rows,mask=card.mask;BQ.rows=to;BQ.mask=mask;
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;if(!anim||still||!$('#board')){boardPaint(to,mask);return}
+  BQ.busy=true;const F0=16,when=to.map((r,ri)=>[...r.padEnd(BCOLS,' ')].map(()=>3+Math.floor(Math.random()*7)+ri));when.forEach((w,ri)=>w.forEach((x,ci)=>w[ci]=x+Math.floor(ci/3)));let f=0;
+  const step=()=>{if(!$('#board')){BQ.busy=false;return}
+    const cur=to.map((r,ri)=>[...r.padEnd(BCOLS,' ')].map((ch,ci)=>f>=when[ri][ci]||ch===' '?ch:BSET[Math.floor(Math.random()*BSET.length)]).join(''));boardPaint(cur,mask);
+    if(sound&&when.some(w=>w.some(x=>x===f)))flipTick();f++;if(f<=F0)setTimeout(step,70);else{boardPaint(to,mask);BQ.busy=false}};step()}
+/* parts: [text, orange?]; '\n' forces a new row */
+function mixCard(parts){const rows=[],mask=[];let cr='',cm=[];const flush=()=>{rows.push(cr);mask.push(cm);cr='';cm=[]};
+  for(const [t,o] of parts){if(t==='\n'){flush();continue}for(const w0 of deburr(t).toUpperCase().split(/\s+/).filter(Boolean)){const w=w0.slice(0,BCOLS);if(cr&&(cr+' '+w).length>BCOLS)flush();if(cr){cr+=' ';cm.push(false)}cr+=w;for(let i=0;i<w.length;i++)cm.push(!!o)}}
+  if(cr)flush();if(rows.length>BROWS)return null;while(rows.length<BROWS){rows.push('');mask.push(false)}return{rows,mask}}
+
+/* ---------- weather helpers ---------- */
+const hrIdx=w=>{const t=w.current.time.slice(0,13);const i=w.hourly.time.findIndex(x=>x.slice(0,13)>=t);return i<0?0:i};
+function rainInfo(w){const H=w.hourly,i0=hrIdx(w);
+  if(w.current.precipitation>0.1)return{now:true,txt:'PRECIP NOW'};
+  for(let i=i0;i<Math.min(i0+24,H.time.length);i++){if(H.precipitation_probability[i]>=50){const snow=SNOWY.includes(H.weather_code[i]);return{now:false,txt:(snow?'SNOW':'RAIN')+' AROUND '+fmtH(H.time[i])}}}
+  return{now:false,txt:'DRY NEXT 24 HRS'}}
+function tip(w){const c=w.current,d=w.daily,code=c.weather_code,r=rainInfo(w);
+  if(code>=95)return 'STAY INDOORS IF YOU CAN';
+  if(SNOWY.includes(code))return 'BUNDLE UP AND WATCH FOR ICE';
+  if(r.now||r.txt.indexOf('RAIN')===0)return 'BRING AN UMBRELLA';
+  if(r.txt.indexOf('SNOW')===0)return 'SNOW IS ON THE WAY';
+  if(c.apparent_temperature<=0)return 'BUNDLE UP, IT IS FREEZING';
+  if(c.apparent_temperature<=10)return 'WEAR A WARM JACKET';
+  if(c.apparent_temperature>=32)return 'STAY COOL AND HYDRATED';
+  if(d.uv_index_max[0]>=6&&c.is_day)return 'WEAR SUNSCREEN';
+  if(code<=1)return 'NICE OUT THERE, ENJOY IT';
+  return 'A GOOD DAY TO BE OUTSIDE'}
+function boardCards(p,w){const c=w.current,d=w.daily,u=isF()?'F':'C',desc=cinfo(c.weather_code)[0],out=[];
+  const sr=d.sunrise[0],ss=d.sunset[0],mins=Math.round((new Date(ss)-new Date(sr))/60000),r=rainInfo(w);
+  out.push(mixCard([[p.name,1],['\n',0],[desc,0],['\n',0],[T(c.temperature_2m)+'\u00B0 '+u,0],['\n',0],['FEELS LIKE '+T(c.apparent_temperature)+'\u00B0',0]]));
+  out.push(mixCard([['TODAY:',1],['\n',0],['HIGH '+T(d.temperature_2m_max[0])+'\u00B0',0],['\n',0],['LOW '+T(d.temperature_2m_min[0])+'\u00B0',0],['\n',0],[r.txt,1]]));
+  out.push(mixCard([['WIND:',1],['\n',0],[SPD(c.wind_speed_10m)+' '+SU(),0],['\n',0],['FROM THE '+compass(c.wind_direction_10m),0],['\n',0],['GUSTS UP TO '+SPD(c.wind_gusts_10m),0]]));
+  out.push(mixCard([['SUN:',1],['\n',0],['RISE '+fmtT(sr),0],['\n',0],['SET '+fmtT(ss),0],['\n',0],[Math.floor(mins/60)+' HRS '+(mins%60)+' MIN LIGHT',0]]));
+  out.push(mixCard([['AIR:',1],['\n',0],['HUMIDITY '+Math.round(c.relative_humidity_2m)+'%',0],['\n',0],['UV INDEX:',1],['\n',0],[Math.round(d.uv_index_max[0])+' '+uvName(d.uv_index_max[0]),0]]));
+  out.push(mixCard([['TIP:',1],['\n',0],[tip(w),0]]));
+  return out.filter(Boolean)}
+const msgCard=(a,b)=>mixCard([[a,1],['\n',0],[b||'',0]]);
+
+/* ---------- network ---------- */
+async function jget(url,ms=9000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
+async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&Date.now()-c.t<600000)return c;
+  try{const data=await jget(wxURL(p));if(!data||!data.current)throw 0;const rec={t:Date.now(),data};WX[p.id]=rec;LS.set('dotcast.wx.'+p.id,rec);offline=false;return rec}
+  catch(e){offline=true;return c}}
+async function refresh(force){const p=cur();if(!p)return;loading++;paintHeader();
+  const had=cached(p.id);const rec=await loadWx(p,force);loading--;
+  if(cur()&&cur().id===p.id){render(!had&&!!rec)}else paintHeader()}
+
+/* ---------- places ---------- */
+function getPos(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res(p.coords),()=>res(null),{timeout:10000,maximumAge:600000})})}
+async function useHere(silent){const pos=await getPos();if(!pos){if(!silent)await popup('LOCATION IS OFF\nSEARCH FOR A CITY INSTEAD');return false}
+  let here=S.places.find(p=>p.here);const moved=!here||Math.abs(here.lat-pos.latitude)+Math.abs(here.lon-pos.longitude)>0.05;
+  let name=here?here.name:'Current location',region=here?here.region:'';
+  if(moved){try{const g=await jget(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${pos.latitude}&longitude=${pos.longitude}&localityLanguage=en`,6000);name=g.city||g.locality||g.principalSubdivision||name;region=[g.principalSubdivision&&g.principalSubdivision!==name?g.principalSubdivision:'',g.countryCode].filter(Boolean).join(', ')}catch(e){}}
+  if(!here){here={id:'here',here:true};S.places.unshift(here)}
+  if(moved){delete WX.here;LS.set('dotcast.wx.here',null)}
+  Object.assign(here,{name,region,lat:+pos.latitude.toFixed(4),lon:+pos.longitude.toFixed(4)});
+  if(!silent||!S.sel)S.sel='here';save();return true}
+function addPlace(r){const id=r.latitude.toFixed(2)+','+r.longitude.toFixed(2);let p=S.places.find(x=>x.id===id);
+  if(!p){p={id,name:r.name,region:[r.admin1,r.country_code].filter(Boolean).join(', '),lat:+r.latitude.toFixed(4),lon:+r.longitude.toFixed(4)};S.places.push(p)}
+  S.sel=p.id;save();return p}
+async function removePlace(i){const p=S.places[i];if(!p)return;const ok=await confirmPop('REMOVE '+deburr(p.name).toUpperCase()+'?','REMOVE','KEEP');if(!ok)return;
+  S.places.splice(i,1);try{localStorage.removeItem('dotcast.wx.'+p.id)}catch(e){}delete WX[p.id];if(S.sel===p.id)S.sel=S.places[0]?S.places[0].id:null;save();render(true);if(cur())refresh(false)}
+
+/* ---------- popup ---------- */
+let POPR=null;
+function popup(msg,opt){opt=opt||{};return new Promise(res=>{const p=$('#pop');if(POPR)POPR(false);
+  $('#pop-msg').textContent=msg;const bt=$('#pop-btns');bt.innerHTML=(opt.cancel?`<button class="btn" data-pop="0">${opt.cancel}</button>`:'')+`<button class="btn pri" data-pop="1">${opt.ok||'OK'}</button>`;
+  POPR=v=>{POPR=null;p.classList.remove('on');res(v)};p.classList.add('on');const b=bt.querySelector('[data-pop="1"]');if(b)b.focus({preventScroll:true})})}
+const confirmPop=(m,ok,cancel)=>popup(m,{ok:ok||'OK',cancel:cancel||'CANCEL'});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pop]');if(b&&POPR){e.stopPropagation();POPR(b.dataset.pop==='1');return}
+  if(POPR&&e.target.id==='pop')POPR(false)},true);
+
+/* ---------- sheet ---------- */
+function showSheet(html,cls){const s=$('#sheet');s.className='sheet'+(cls?' '+cls:'');s.innerHTML=html;sheetOpen=true;$('#scrim').classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('on')))}
+function closeSheet(){if(!sheetOpen)return;sheetOpen=false;$('#sheet').classList.remove('on');$('#scrim').classList.remove('on');if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
+const segHTML=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button class="${String(S[k])===String(v)?'on':''}" data-act="set" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+function settingsBody(){return `<h4 class="mono">UNITS</h4>${segHTML('units',[['auto','AUTO'],['f','\u00B0F'],['c','\u00B0C']])}
+<h4 class="mono">THEME</h4>${segHTML('theme',[['auto','AUTO'],['light','LIGHT'],['dark','DARK']])}
+<h4 class="mono">FLIP BOARD</h4>${segHTML('board',[['true','SHOW'],['false','HIDE']])}
+<h4 class="mono">FLIP SOUND</h4>${segHTML('flip',[['true','ON'],['false','OFF']])}
+${DEFER?'<h4 class="mono">INSTALL</h4><button class="btn pri full" data-act="install">ADD TO HOME SCREEN</button>':'<p>To install: on iPhone tap Share, then Add to Home Screen. On Android or desktop use the browser menu, then Install app.</p>'}
+<p style="margin-top:18px">Forecasts by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Your places and last forecast are stored only on this device, so the app keeps working offline.</p>`}
+function settingsSheet(){showSheet(`<div class="grab"></div><div class="sh-top"><span class="mono" style="flex:1">SETTINGS</span><button class="icon-btn sm" data-act="close" aria-label="Close">${svgi(UI.x)}</button></div><div class="sh-body set">${settingsBody()}</div>`)}
+function searchSheet(){RES=[];showSheet(`<div class="grab"></div><div class="sh-top"><span class="mono" style="flex:1">ADD A PLACE</span><button class="icon-btn sm" data-act="close" aria-label="Close">${svgi(UI.x)}</button></div>
+<div class="sh-body"><input class="sq" id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Search for a city" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search for a city">
+<button class="btn full" data-act="locate">${'USE MY LOCATION'}</button><div id="res"></div></div>`,'tall');
+  setTimeout(()=>{const q=$('#q');if(q)q.focus({preventScroll:true})},320)}
+let qT=null,qSeq=0;
+async function doSearch(v){const out=$('#res');if(!out)return;v=v.trim();if(v.length<2){out.innerHTML='';RES=[];return}
+  const seq=++qSeq;out.innerHTML='<div class="mono" style="padding:8px 4px">SEARCHING...</div>';
+  try{const g=await jget('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name='+encodeURIComponent(v),8000);if(seq!==qSeq)return;RES=g.results||[];
+    out.innerHTML=RES.length?RES.map((r,i)=>`<button class="row" data-act="add" data-i="${i}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="sub">${esc([r.admin1,r.country].filter(Boolean).join(', '))}</div></div><span class="mono">ADD</span></button>`).join(''):'<div class="mono" style="padding:8px 4px">NO MATCHES</div>'}
+  catch(e){if(seq===qSeq)out.innerHTML='<div class="mono" style="padding:8px 4px">'+(navigator.onLine?'COULD NOT SEARCH':'YOU ARE OFFLINE')+'</div>'}}
+
+/* ---------- views ---------- */
+function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let date='',ttl='Dotcast',sub='';
+  if(w){const d=new Date(w.current.time.slice(0,10)+'T12:00:00');date=DOW[d.getDay()]+' '+pad(d.getDate())+' '+MON[d.getMonth()]}
+  const status=loading?'UPDATING...':rec?((offline||!navigator.onLine)?'OFFLINE \u00B7 '+clock(rec.t):'UPDATED '+clock(rec.t)):((offline||!navigator.onLine)?'OFFLINE':'');
+  if(tab==='week'){ttl='Week ahead';sub=p?p.name:''}
+  else if(tab==='places'){ttl='Places';sub=S.places.length+(S.places.length===1?' SAVED':' SAVED')}
+  else if(p){ttl=p.name;sub=p.region}
+  $('#hd').innerHTML=`<div class="hd-l"><div class="hd-date mono">${date?esc(date)+' \u00B7 ':''}<span class="${(offline||!navigator.onLine)?'live':''}">${esc(status)}</span></div><h1 class="ttl">${esc(ttl)}</h1>${sub?`<div class="hd-sub mono">${esc(sub)}</div>`:''}</div>
+<button class="icon-btn ${loading?'spin':''}" data-act="refresh" aria-label="Refresh">${svgi(UI.refresh)}</button>
+<button class="icon-btn" data-act="settings" aria-label="Settings">${svgi(UI.sliders)}</button>`}
+function paintNav(){const t=[['now','NOW',UI.now],['week','WEEK',UI.week],['places','PLACES',UI.places]];
+  $('#nav').innerHTML=t.map(([k,l,i])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}" aria-label="${l}" ${tab===k?'aria-current="page"':''}>${svgi(i)}<span>${l}</span></button>`).join('')}
+function dotbar(v,max,n){const on=Math.max(0,Math.min(n,Math.round(v/max*n)));let c='';for(let i=0;i<n;i++)c+=`<circle cx="${i*10+4}" cy="4" r="3"${i<on?' style="fill:var(--acc)"':' style="fill:var(--ink)" opacity=".15"'}/>`;return `<svg class="dotbar" width="${n*10-2}" height="8" viewBox="0 0 ${n*10-2} 8" aria-hidden="true">${c}</svg>`}
+const COL=58;
+function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n&&i0+i<H.time.length;i++){const k=i0+i;rows.push({time:H.time[k],t:i?H.temperature_2m[k]:w.current.temperature_2m,c:H.weather_code[k],day:H.is_day[k],p:H.precipitation_probability[k]})}
+  const lo=Math.min(...rows.map(r=>r.t)),hi=Math.max(...rows.map(r=>r.t)),rg=Math.max(hi-lo,1),ch=46,y=t=>8+(1-(t-lo)/rg)*(ch-16),W=rows.length*COL;
+  const pts=rows.map((r,i)=>[i*COL+COL/2,y(r.t)]);
+  const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
+  const chart=`<svg class="hchart" width="${W}" height="${ch}" viewBox="0 0 ${W} ${ch}" aria-hidden="true"><path d="${line}" fill="none" style="stroke:var(--acc)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>${pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i?2.6:3.6}" style="fill:${i?'var(--surf)':'var(--acc)'};stroke:var(--acc)" stroke-width="1.5"/>`).join('')}</svg>`;
+  return `<div class="card"><div class="hs"><div style="width:${W}px">
+<div class="hrow">${rows.map((r,i)=>`<div class="mono ${i?'':'now'}">${i?fmtH(r.time):'NOW'}</div>`).join('')}</div>
+<div class="hrow">${rows.map(r=>`<div class="ico">${wicon(r.c,r.day?1:0)}</div>`).join('')}</div>
+${chart}
+<div class="hrow">${rows.map(r=>`<div class="tmp">${T(r.t)}\u00B0</div>`).join('')}</div>
+<div class="hrow">${rows.map(r=>`<div class="pop">${r.p>=20?r.p+'%':''}</div>`).join('')}</div>
+</div></div></div>`}
+function tilesHTML(w){const c=w.current,d=w.daily,diff=T(c.apparent_temperature)-T(c.temperature_2m),hum=Math.round(c.relative_humidity_2m),uv=Math.round(d.uv_index_max[0]);
+  const feelS=diff>=2?'WARMER THAN ACTUAL':diff<=-2?'COLDER THAN ACTUAL':'CLOSE TO ACTUAL';
+  const humS=hum<30?'DRY':hum>65?'HUMID':'COMFORTABLE';
+  const tile=(l,v,s,extra)=>`<div class="tile"><div class="mono">${l}</div><div class="v">${v}</div>${extra||''}<div class="s mono">${s||''}</div></div>`;
+  return `<div class="tiles">
+${tile('FEELS LIKE',T(c.apparent_temperature)+'\u00B0',feelS)}
+<div class="tile"><div class="mono">WIND</div><div class="v">${SPD(c.wind_speed_10m)}<small>${SU()}</small></div><div class="arrow" style="transform:rotate(${Math.round(c.wind_direction_10m+180)}deg)" aria-hidden="true">${svgi(UI.arrow)}</div><div class="s mono">FROM ${compass(c.wind_direction_10m)} \u00B7 GUSTS ${SPD(c.wind_gusts_10m)}</div></div>
+${tile('HUMIDITY',hum+'<small>%</small>',humS,dotbar(hum,100,10))}
+${tile('UV INDEX',uv,uvName(d.uv_index_max[0]),dotbar(uv,11,11))}
+${tile('PRECIPITATION',(d.precipitation_probability_max[0]||0)+'<small>%</small>',PRC(d.precipitation_sum[0]||0)+' TODAY')}
+${tile('PRESSURE',PRS(c.pressure_msl)+'<small>'+PRU()+'</small>','SEA LEVEL')}
+${tile('SUNRISE',fmtT(d.sunrise[0]).replace(/ (AM|PM)/,'<small>$1</small>'),'')}
+${tile('SUNSET',fmtT(d.sunset[0]).replace(/ (AM|PM)/,'<small>$1</small>'),'')}
+</div>`}
+function emptyHTML(){return `<div class="empty">${dot('NO PLACE',30)}<p>Allow your location or search for a city to see the forecast.</p><button class="btn pri" data-act="here">USE MY LOCATION</button><button class="btn" data-act="new">SEARCH</button></div>`}
+function nowHTML(p,rec){if(!rec)return `<div class="hero"><div class="hero-t">${dot('--\u00B0',96)}</div></div><div class="board" id="board" data-act="boardnext" role="img"></div><div class="skel"></div><div class="skel"></div>`;
+  const w=rec.data,c=w.current,d=w.daily,s=T(c.temperature_2m)+'\u00B0',h=s.length<=3?96:s.length===4?78:64,desc=nice(cinfo(c.weather_code)[0]);
+  const cards=boardCards(p,w);
+  return `<section class="hero"><div class="hero-t">${dot(s,h)}<span class="mono u">${isF()?'F':'C'}</span></div><div class="hero-i">${wicon(c.weather_code,c.is_day?1:0)}</div>
+<div class="hero-d"><div class="cond">${esc(desc)}</div><div class="mono">FEELS ${T(c.apparent_temperature)}\u00B0 \u00B7 H ${T(d.temperature_2m_max[0])}\u00B0 \u00B7 L ${T(d.temperature_2m_min[0])}\u00B0</div></div></section>
+${S.board?`<div class="board" id="board" data-act="boardnext" role="img"></div><div class="bdots" id="bdots" aria-hidden="true">${cards.map((_,i)=>`<i class="${i===BQ.i%cards.length?'on':''}"></i>`).join('')}</div>`:''}
+<div class="sec"><span class="mono">NEXT 24 HOURS</span></div>${hourlyHTML(w)}
+<div class="sec"><span class="mono">DETAILS</span></div>${tilesHTML(w)}`}
+function weekHTML(p,rec){if(!rec)return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  const d=rec.data.daily,n=d.time.length,mx=Math.max(...d.temperature_2m_max),mn=Math.min(...d.temperature_2m_min),rg=Math.max(mx-mn,1);
+  const dayName=i=>i===0?'today':i===1?'tomorrow':LONGDOW[new Date(d.time[i]+'T12:00:00').getDay()];
+  let hot=0;d.temperature_2m_max.forEach((t,i)=>{if(t>d.temperature_2m_max[hot])hot=i});
+  let wet=-1;for(let i=0;i<n;i++){if(d.precipitation_probability_max[i]>=50){wet=i;break}}
+  const kind=wet>=0&&SNOWY.includes(d.weather_code[wet])?'Snow':'Rain';
+  const lead=hot===wet?`<em>${dayName(hot)}</em> is the warmest day at ${T(d.temperature_2m_max[hot])}\u00B0, with ${kind.toLowerCase()} likely.`:`Warmest <em>${dayName(hot)}</em> at ${T(d.temperature_2m_max[hot])}\u00B0. ${wet>=0?`${kind} likely <em>${dayName(wet)}</em>.`:'Looks dry all week.'}`;
+  const N=12;
+  return `<div class="lead">${lead}</div><div class="sec"><span class="mono">7 DAY FORECAST</span><span class="mono">${isF()?'\u00B0F':'\u00B0C'}</span></div>`+d.time.map((ds,i)=>{const dt=new Date(ds+'T12:00:00'),a=Math.round((d.temperature_2m_min[i]-mn)/rg*(N-1)),b=Math.round((d.temperature_2m_max[i]-mn)/rg*(N-1)),pp=d.precipitation_probability_max[i];
+    let dots='';for(let k=0;k<N;k++)dots+=`<i class="${k>=a&&k<=b?'on':''}"></i>`;
+    return `<div class="row wk"><div class="d"><b>${i?DOW[dt.getDay()]:'TODAY'}</b><div class="mono" style="font-size:10px">${MON[dt.getMonth()]} ${dt.getDate()}</div></div>
+<div class="i">${wicon(d.weather_code[i],1)}<span>${pp>=20?pp+'%':''}</span></div>
+<div class="rng"><span class="lo">${T(d.temperature_2m_min[i])}\u00B0</span><div class="trk" aria-hidden="true">${dots}</div><span>${T(d.temperature_2m_max[i])}\u00B0</span></div></div>`}).join('')}
+function placesHTML(){if(!S.places.length)return emptyHTML();
+  return S.places.map((p,i)=>{const rec=cached(p.id),w=rec&&rec.data,sel=cur()&&cur().id===p.id;
+    return `<div class="row ${sel?'on':''}" data-act="pick" data-i="${i}" role="button" tabindex="0"><div class="grow"><div class="t pl-t">${p.here?svgi(UI.locate):''}<span style="overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</span></div><div class="sub">${esc(p.region||'')}</div>${w?`<div class="mono" style="margin-top:6px">${esc(cinfo(w.current.weather_code)[0])}</div>`:''}</div>
+${w?`<div class="pl-r"><span class="ico">${wicon(w.current.weather_code,w.current.is_day?1:0)}</span>${dot(T(w.current.temperature_2m)+'\u00B0',26)}</div>`:'<span class="mono">...</span>'}
+<button class="icon-btn sm" data-act="del" data-i="${i}" aria-label="Remove ${esc(p.name)}">${svgi(UI.x)}</button></div>`}).join('')+'<p class="mono" style="text-align:center;margin-top:16px">TAP A PLACE TO OPEN IT</p>'}
+
+function render(anim){paintHeader();paintNav();const m=$('#main'),p=cur(),rec=p&&cached(p.id);const keep=m.scrollTop;
+  $('.fab').style.display=tab==='places'&&!S.places.length?'none':'';
+  if(!p){m.innerHTML=emptyHTML();boardNone();return}
+  if(tab==='week')m.innerHTML=weekHTML(p,rec);
+  else if(tab==='places')m.innerHTML=placesHTML();
+  else{m.innerHTML=nowHTML(p,rec);paintBoard(p,rec,anim)}
+  m.scrollTop=keep}
+function boardNone(){BQ.rows=null}
+function paintBoard(p,rec,anim){if(!$('#board'))return;
+  if(!rec){boardShow(msgCard(loading?'LOADING':offline?'NO SIGNAL':'HELLO',loading?'WEATHER...':offline?'TAP REFRESH':''),false);return}
+  const cards=boardCards(p,rec.data);if(!cards.length)return;const i=BQ.i%cards.length;boardShow(cards[i],!!anim,false)}
+function nextCard(sound){const p=cur(),rec=p&&cached(p.id);if(!p||!rec||BQ.busy||!$('#board'))return;const cards=boardCards(p,rec.data);if(!cards.length)return;
+  BQ.i=(BQ.i+1)%cards.length;const dots=$('#bdots');if(dots)[...dots.children].forEach((e,k)=>e.classList.toggle('on',k===BQ.i));boardShow(cards[BQ.i],true,sound)}
+
+/* ---------- theme ---------- */
+function applyTheme(){const r=document.documentElement;if(S.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.theme);
+  const dark=S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);$('#tc').setAttribute('content',dark?'#0F0F0E':'#F4F1EA')}
+matchMedia('(prefers-color-scheme:dark)').addEventListener&&matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyTheme);
+
+/* ---------- events ---------- */
+async function act(a,el){switch(a){
+  case 'tab':tab=el.dataset.t;render();$('#main').scrollTop=0;if(tab==='places')S.places.forEach(p=>{const c=cached(p.id);if(!c||Date.now()-c.t>600000)loadWx(p,false).then(()=>{if(tab==='places'&&!sheetOpen)render()})});break;
+  case 'refresh':refresh(true);break;
+  case 'settings':settingsSheet();break;
+  case 'new':searchSheet();break;
+  case 'close':closeSheet();break;
+  case 'boardnext':nextCard(true);break;
+  case 'set':{const k=el.dataset.k;let v=el.dataset.v;if(v==='true')v=true;else if(v==='false')v=false;S[k]=v;save();applyTheme();render();settingsSheet_keep();break}
+  case 'pick':{const p=S.places[+el.dataset.i];if(!p)break;S.sel=p.id;save();tab='now';BQ.i=0;render(true);$('#main').scrollTop=0;refresh(false);break}
+  case 'del':removePlace(+el.dataset.i);break;
+  case 'add':{const r=RES[+el.dataset.i];if(!r)break;addPlace(r);closeSheet();tab='now';BQ.i=0;render(true);refresh(true);break}
+  case 'locate':case 'here':{const ok=await useHere(false);if(ok){closeSheet();tab='now';BQ.i=0;render(true);refresh(true)}break}
+  case 'install':if(DEFER){DEFER.prompt();try{await DEFER.userChoice}catch(e){}DEFER=null;closeSheet()}break}}
+function settingsSheet_keep(){const b=$('#sheet .sh-body.set');if(sheetOpen&&b)b.innerHTML=settingsBody()}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;
+  if(a.dataset.act==='pick'&&e.target.closest('[data-act="del"]'))return;act(a.dataset.act,a)});
+document.addEventListener('keydown',e=>{if(POPR&&e.key==='Escape'){POPR(false);return}if(e.key==='Escape')closeSheet();
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.row[data-act=pick]')){e.preventDefault();act('pick',e.target)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){clearTimeout(qT);const v=e.target.value;qT=setTimeout(()=>doSearch(v),300)}});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e});
+window.addEventListener('online',()=>refresh(true));
+window.addEventListener('offline',()=>{offline=true;paintHeader()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const p=cur(),c=p&&cached(p.id);if(p&&(!c||Date.now()-c.t>600000))refresh(false);else paintHeader()}});
+setInterval(()=>{if(tab==='now'&&!sheetOpen&&!POPR&&document.visibilityState==='visible')nextCard(false)},9000);
+setInterval(()=>{const p=cur(),c=p&&cached(p.id);if(document.visibilityState==='visible'&&p&&(!c||Date.now()-c.t>900000))refresh(false)},60000);
+
+/* ---------- boot ---------- */
+async function boot(){applyTheme();render();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(!S.places.length){const ok=await useHere(true);render();if(ok)refresh(true);return}
+  if(S.places.some(p=>p.here)){useHere(true).then(()=>{render();refresh(false)})}
+  refresh(false)}
+boot();
+</script>
+</body>
+</html>
