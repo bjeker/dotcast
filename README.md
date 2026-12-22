@@ -14,3 +14,7 @@ Service workers and location need HTTPS (or localhost). Either:
 
 Forecasts: Open-Meteo.com (free, no key, attribution included in Settings).
 Reverse geocoding for "my location" name: BigDataCloud client endpoint.
+
+
+## Space tab
+Planet, moon and meteor-shower data is calculated on the device with astronomy-engine (`astronomy.min.js`), ISS passes use satellite.js (`satellite.min.js`) with orbit data from wheretheiss.at, and space weather comes from NOAA SWPC. Keep both .js files next to index.html.
