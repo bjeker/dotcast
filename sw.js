@@ -1,5 +1,5 @@
 /* dotcast service worker: app shell works offline; forecasts are cached by the app itself. */
-const V = 'dotcast-v18';
+const V = 'dotcast-v19';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'astronomy.min.js', 'satellite.min.js'];
 
 self.addEventListener('install', e => {

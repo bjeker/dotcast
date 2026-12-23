@@ -87,7 +87,11 @@ nav button.on{background:var(--ink);color:var(--bg)}
 .hrow .ico{width:58px;display:grid;place-items:center;flex:none;height:34px}
 .hrow .ico svg{width:24px;height:24px}
 .hrow .tmp{width:58px;text-align:center;font:600 17px/1.2 var(--serif);flex:none}
-.hrow .pop{width:58px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--acc);flex:none;height:14px}
+.hrow .prc,.hrow .wnd{width:58px;flex:none;display:flex;align-items:center;justify-content:center;gap:3px;font-family:var(--mono);font-size:10px;height:18px}
+.hrow .prc{color:var(--acc);margin-top:6px}.hrow .prc.dry{color:var(--mut);opacity:.6}
+.hrow .wnd{color:var(--ink)}.hrow .wdir{color:var(--mut);font-size:9px;height:13px}
+.prc svg,.wnd svg,.hkey svg{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hkey{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:10px;padding:0 10px;font-size:9px}.hkey span{display:flex;align-items:center;gap:4px}
 .hchart{display:block;overflow:visible}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tile{background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:13px 14px;min-height:104px;display:flex;flex-direction:column;position:relative}
@@ -360,9 +364,9 @@ const msgCard=(a,b)=>mixCard([[a,1],['\n',0],[b||'',0]]);
 
 /* ---------- network ---------- */
 async function jget(url,ms=9000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
-const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day,cloud_cover,relative_humidity_2m&daily=wind_speed_10m_max,weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
+const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=wind_speed_10m,wind_direction_10m,temperature_2m,weather_code,precipitation_probability,is_day,cloud_cover,relative_humidity_2m&daily=wind_speed_10m_max,weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
 const aqURL=p=>`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&current=us_aqi,pm2_5,pm10,ozone,dust&timezone=auto`;
-async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&c.data&&c.data.hourly&&c.data.hourly.cloud_cover&&c.data.hourly.relative_humidity_2m&&c.data.daily.wind_speed_10m_max&&Date.now()-c.t<600000)return c;
+async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&c.data&&c.data.hourly&&c.data.hourly.cloud_cover&&c.data.hourly.relative_humidity_2m&&c.data.daily.wind_speed_10m_max&&c.data.hourly.wind_speed_10m&&Date.now()-c.t<600000)return c;
   try{const [data,aq]=await Promise.all([jget(wxURL(p)),jget(aqURL(p),8000).then(x=>x&&x.current?x.current:null).catch(()=>null)]);if(!data||!data.current)throw 0;const rec={t:Date.now(),data,aq};WX[p.id]=rec;LS.set('dotcast.wx.'+p.id,rec);offline=false;return rec}
   catch(e){offline=true;return c}}
 async function refresh(force){const p=cur();if(!p)return;loading++;paintHeader();
@@ -466,7 +470,8 @@ ${tile('PARTICLES',n(aq.pm2_5)+'<small>\u00B5G/M\u00B3</small>','PM2.5 \u00B7 PM
 ${tile('DUST',n(aq.dust)+'<small>\u00B5G/M\u00B3</small>',aq.dust>=50?'ELEVATED':'LOW')}
 ${tile('OZONE',n(aq.ozone)+'<small>\u00B5G/M\u00B3</small>',aq.ozone>=180?'ELEVATED':'LOW')}</div>`}
 const COL=58;
-function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n&&i0+i<H.time.length;i++){const k=i0+i;rows.push({time:H.time[k],t:i?H.temperature_2m[k]:w.current.temperature_2m,c:H.weather_code[k],day:H.is_day[k],p:H.precipitation_probability[k]})}
+const DROP='<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/>',FLAKE='<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',isSnow=c=>(c>=71&&c<=77)||c===85||c===86;
+function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n&&i0+i<H.time.length;i++){const k=i0+i;rows.push({time:H.time[k],t:i?H.temperature_2m[k]:w.current.temperature_2m,c:H.weather_code[k],day:H.is_day[k],p:H.precipitation_probability[k],ws:H.wind_speed_10m?H.wind_speed_10m[k]:null,wd:H.wind_direction_10m?H.wind_direction_10m[k]:null})}
   const lo=Math.min(...rows.map(r=>r.t)),hi=Math.max(...rows.map(r=>r.t)),rg=Math.max(hi-lo,1),ch=46,y=t=>8+(1-(t-lo)/rg)*(ch-16),W=rows.length*COL;
   const pts=rows.map((r,i)=>[i*COL+COL/2,y(r.t)]);
   const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
@@ -476,8 +481,10 @@ function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n
 <div class="hrow">${rows.map(r=>`<div class="ico">${wicon(r.c,r.day?1:0)}</div>`).join('')}</div>
 ${chart}
 <div class="hrow">${rows.map(r=>`<div class="tmp">${T(r.t)}\u00B0</div>`).join('')}</div>
-<div class="hrow">${rows.map(r=>`<div class="pop">${r.p>=20?r.p+'%':''}</div>`).join('')}</div>
-</div></div></div>`}
+<div class="hrow">${rows.map(r=>`<div class="prc ${r.p>=20?'':'dry'}" title="Chance of precipitation">${svgi(isSnow(r.c)?FLAKE:DROP)}${r.p==null?'-':r.p+'%'}</div>`).join('')}</div>
+<div class="hrow">${rows.map(r=>`<div class="wnd" title="Wind">${r.ws==null?'-':`<span style="display:flex;transform:rotate(${Math.round((r.wd+180)%360)}deg)">${svgi(UI.arrow)}</span>${SPD(r.ws)}`}</div>`).join('')}</div>
+<div class="hrow">${rows.map(r=>`<div class="wnd wdir">${r.wd==null?'':compass(r.wd)}</div>`).join('')}</div>
+</div></div><div class="hkey mono"><span>${svgi(DROP)}RAIN CHANCE</span><span>${svgi(UI.arrow)}WIND IN ${SU()}, ARROW SHOWS WHERE IT BLOWS</span></div></div>`}
 function tilesHTML(w){const c=w.current,d=w.daily,diff=T(c.apparent_temperature)-T(c.temperature_2m),hum=Math.round(c.relative_humidity_2m),uv=Math.round(d.uv_index_max[0]);
   const feelS=diff>=2?'WARMER THAN ACTUAL':diff<=-2?'COLDER THAN ACTUAL':'CLOSE TO ACTUAL';
   const humS=hum<30?'DRY':hum>65?'HUMID':'COMFORTABLE';
