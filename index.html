@@ -87,11 +87,7 @@ nav button.on{background:var(--ink);color:var(--bg)}
 .hrow .ico{width:58px;display:grid;place-items:center;flex:none;height:34px}
 .hrow .ico svg{width:24px;height:24px}
 .hrow .tmp{width:58px;text-align:center;font:600 17px/1.2 var(--serif);flex:none}
-.hrow .prc,.hrow .wnd{width:58px;flex:none;display:flex;align-items:center;justify-content:center;gap:3px;font-family:var(--mono);font-size:10px;height:18px}
-.hrow .prc{color:var(--acc);margin-top:6px}.hrow .prc.dry{color:var(--mut);opacity:.6}
-.hrow .wnd{color:var(--ink)}.hrow .wdir{color:var(--mut);font-size:9px;height:13px}
-.prc svg,.wnd svg,.hkey svg{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.hkey{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:10px;padding:0 10px;font-size:9px}.hkey span{display:flex;align-items:center;gap:4px}
+.hrow .prc{width:58px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--acc);flex:none;height:14px}
 .hchart{display:block;overflow:visible}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tile{background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:13px 14px;min-height:104px;display:flex;flex-direction:column;position:relative}
@@ -291,7 +287,32 @@ const IC={
  storm:'<path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973M13 12l-3 5h4l-3 5"/>'
 };
 const svgi=(p,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-function wicon(code,day){const k=cinfo(code)[1];const key=day===0&&k==='clear'?'moon':day===0&&k==='partly'?'pmoon':k;return svgi(IC[key])}
+/* icons change with the amount: rain and snow have light / medium / heavy drawings, wind adds 1-3 streaks.
+   Amounts are per hour (or per day for the outlook); speeds are km/h as fetched. */
+const nowWx=c=>({mm:(c.precipitation||0)*4,ws:c.wind_speed_10m,g:c.wind_gusts_10m});
+const dayWx=(d,i)=>({day:true,mm:d.precipitation_sum&&d.precipitation_sum[i],sn:d.snowfall_sum&&d.snowfall_sum[i],ws:d.wind_speed_10m_max&&d.wind_speed_10m_max[i],g:d.wind_gusts_10m_max&&d.wind_gusts_10m_max[i]});
+const windLevel=w=>{const v=w.ws||0,g=w.g||0;return v>=50||g>=80?3:v>=32||g>=62?2:v>=20||g>=45?1:0};
+const CODELVL={51:1,53:1,55:2,56:1,57:2,61:1,63:2,65:3,66:1,67:3,71:1,73:2,75:3,77:1,80:1,81:2,82:3,85:1,86:3,95:2,96:3,99:3};
+function wetLevel(code,kind,w){const snow=kind==='snow',amt=snow?(w.sn||0):(w.mm||0),t=w.day?(snow?[3,10]:[5,20]):(snow?[.5,2]:[2.5,7.6]);
+  const a=amt>.05?(amt<t[0]?1:amt<t[1]?2:3):0,c=CODELVL[code]||1;return w.day?(a||c):Math.max(a,c)}
+const flake=(x,y,r)=>`M${x} ${y-r}v${2*r}M${x-r*.87} ${y-r/2}l${r*1.74} ${r}M${x-r*.87} ${y+r/2}l${r*1.74} ${-r}`;
+const MARKS={
+ drizzle:['M9 17h.01M15 19h.01','M8 16h.01M12 18h.01M16 16h.01M10 21h.01M14 21h.01','M8 15h.01M12 16h.01M16 15h.01M8 19h.01M12 20h.01M16 19h.01M10 22h.01M14 22h.01'],
+ rain:['M12 16v3','M8 15v3M12 18v3M16 15v3','M6.5 15v6M10.2 16.5v6M13.9 15v6M17.6 16.5v6'],
+ snow:[flake(12,18,3),flake(8,17.5,2.5)+flake(16,19.5,2.5),flake(6,18,2.2)+flake(12,21,2.2)+flake(18,18,2.2)],
+ ice:['M9 16v4'+flake(15,18,2.4),'M7.5 15v4M11 17v4'+flake(16.5,18,2.6),'M6 15v6M9.5 16v6M13 15v6'+flake(18,18,2.6)]};
+const STREAKS=['M4 20h13a1.8 1.8 0 1 0-1.8-1.8','M3 18h13a1.7 1.7 0 1 0-1.7-1.7M6 21h12a1.4 1.4 0 1 1-1.4 1.4','M3 15.5h14a1.6 1.6 0 1 0-1.6-1.6M5 19h15a1.6 1.6 0 1 0-1.6-1.6M3 22h11'];
+const WNAME=['',', breezy',', windy',', very windy'],LNAME=['','Light ','','Heavy '];
+function wicon(code,day,w){w=w||{};const info=cinfo(code),k=info[1],wl=windLevel(w),wrap=(inner,label)=>`<svg class="ic" viewBox="0 0 24 24" role="img" aria-label="${label}">${inner}</svg>`;
+  const freezing=code===56||code===57||code===66||code===67,wet=freezing?'ice':k==='drizzle'||k==='rain'||k==='snow'?k:null;
+  if(wet){const l=wetLevel(code,wet,w),base=wet==='ice'?'freezing rain':wet,path=`<path d="${MARKS[wet][l-1]}"${l===3&&wet!=='drizzle'?' style="stroke-width:2.2"':''}/>`;
+    return wrap(`<g transform="translate(0 -2)"><path d="${CLOUD2}"/></g>`+(wl?`<g transform="translate(5.4 0) skewX(-16)">${path}</g>`:path),LNAME[l]+base+WNAME[wl])}
+  if(k==='storm'){const l=wetLevel(code,'rain',w);
+    return wrap(IC.storm+(l>=2?`<path d="${l===3?'M5 19v3M8 18v3M17 17v4M20.5 17v3':'M6.5 19v2M18 17v3'}"/>`:''),(l===3?'Heavy thunderstorm':'Thunderstorm')+WNAME[wl])}
+  const key=day===0&&k==='clear'?'moon':day===0&&k==='partly'?'pmoon':k,label=info[0].toLowerCase()+WNAME[wl];
+  if(!wl)return wrap(IC[key],label);
+  const sc=[.72,.66,.6][wl-1];
+  return wrap(`<g transform="translate(${(24-24*sc)/2} 0) scale(${sc})" style="stroke-width:${(1.7/sc).toFixed(2)}">${IC[key]}</g><path d="${STREAKS[wl-1]}"/>`,label)}
 const UI={
  refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
  sliders:'<path d="M4 6h9M17 6h3M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
@@ -364,9 +385,9 @@ const msgCard=(a,b)=>mixCard([[a,1],['\n',0],[b||'',0]]);
 
 /* ---------- network ---------- */
 async function jget(url,ms=9000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
-const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=wind_speed_10m,wind_direction_10m,temperature_2m,weather_code,precipitation_probability,is_day,cloud_cover,relative_humidity_2m&daily=wind_speed_10m_max,weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
+const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=wind_speed_10m,wind_gusts_10m,precipitation,snowfall,temperature_2m,weather_code,precipitation_probability,is_day,cloud_cover,relative_humidity_2m&daily=wind_speed_10m_max,wind_gusts_10m_max,snowfall_sum,weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
 const aqURL=p=>`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&current=us_aqi,pm2_5,pm10,ozone,dust&timezone=auto`;
-async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&c.data&&c.data.hourly&&c.data.hourly.cloud_cover&&c.data.hourly.relative_humidity_2m&&c.data.daily.wind_speed_10m_max&&c.data.hourly.wind_speed_10m&&Date.now()-c.t<600000)return c;
+async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&c.data&&c.data.hourly&&c.data.hourly.cloud_cover&&c.data.hourly.relative_humidity_2m&&c.data.daily.wind_speed_10m_max&&c.data.hourly.wind_speed_10m&&c.data.hourly.precipitation&&Date.now()-c.t<600000)return c;
   try{const [data,aq]=await Promise.all([jget(wxURL(p)),jget(aqURL(p),8000).then(x=>x&&x.current?x.current:null).catch(()=>null)]);if(!data||!data.current)throw 0;const rec={t:Date.now(),data,aq};WX[p.id]=rec;LS.set('dotcast.wx.'+p.id,rec);offline=false;return rec}
   catch(e){offline=true;return c}}
 async function refresh(force){const p=cur();if(!p)return;loading++;paintHeader();
@@ -470,21 +491,18 @@ ${tile('PARTICLES',n(aq.pm2_5)+'<small>\u00B5G/M\u00B3</small>','PM2.5 \u00B7 PM
 ${tile('DUST',n(aq.dust)+'<small>\u00B5G/M\u00B3</small>',aq.dust>=50?'ELEVATED':'LOW')}
 ${tile('OZONE',n(aq.ozone)+'<small>\u00B5G/M\u00B3</small>',aq.ozone>=180?'ELEVATED':'LOW')}</div>`}
 const COL=58;
-const DROP='<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/>',FLAKE='<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',isSnow=c=>(c>=71&&c<=77)||c===85||c===86;
-function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n&&i0+i<H.time.length;i++){const k=i0+i;rows.push({time:H.time[k],t:i?H.temperature_2m[k]:w.current.temperature_2m,c:H.weather_code[k],day:H.is_day[k],p:H.precipitation_probability[k],ws:H.wind_speed_10m?H.wind_speed_10m[k]:null,wd:H.wind_direction_10m?H.wind_direction_10m[k]:null})}
+function hourlyHTML(w){const H=w.hourly,i0=hrIdx(w),n=24,rows=[];for(let i=0;i<n&&i0+i<H.time.length;i++){const k=i0+i;rows.push({time:H.time[k],t:i?H.temperature_2m[k]:w.current.temperature_2m,c:H.weather_code[k],day:H.is_day[k],p:H.precipitation_probability[k],wx:{mm:H.precipitation&&H.precipitation[k],sn:H.snowfall&&H.snowfall[k],ws:H.wind_speed_10m&&H.wind_speed_10m[k],g:H.wind_gusts_10m&&H.wind_gusts_10m[k]}})}
   const lo=Math.min(...rows.map(r=>r.t)),hi=Math.max(...rows.map(r=>r.t)),rg=Math.max(hi-lo,1),ch=46,y=t=>8+(1-(t-lo)/rg)*(ch-16),W=rows.length*COL;
   const pts=rows.map((r,i)=>[i*COL+COL/2,y(r.t)]);
   const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
   const chart=`<svg class="hchart" width="${W}" height="${ch}" viewBox="0 0 ${W} ${ch}" aria-hidden="true"><path d="${line}" fill="none" style="stroke:var(--acc)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>${pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i?2.6:3.6}" style="fill:${i?'var(--surf)':'var(--acc)'};stroke:var(--acc)" stroke-width="1.5"/>`).join('')}</svg>`;
   return `<div class="card"><div class="hs"><div style="width:${W}px">
 <div class="hrow">${rows.map((r,i)=>`<div class="mono ${i?'':'now'}">${i?fmtH(r.time):'NOW'}</div>`).join('')}</div>
-<div class="hrow">${rows.map(r=>`<div class="ico">${wicon(r.c,r.day?1:0)}</div>`).join('')}</div>
+<div class="hrow">${rows.map(r=>`<div class="ico">${wicon(r.c,r.day?1:0,r.wx)}</div>`).join('')}</div>
 ${chart}
 <div class="hrow">${rows.map(r=>`<div class="tmp">${T(r.t)}\u00B0</div>`).join('')}</div>
-<div class="hrow">${rows.map(r=>`<div class="prc ${r.p>=20?'':'dry'}" title="Chance of precipitation">${svgi(isSnow(r.c)?FLAKE:DROP)}${r.p==null?'-':r.p+'%'}</div>`).join('')}</div>
-<div class="hrow">${rows.map(r=>`<div class="wnd" title="Wind">${r.ws==null?'-':`<span style="display:flex;transform:rotate(${Math.round((r.wd+180)%360)}deg)">${svgi(UI.arrow)}</span>${SPD(r.ws)}`}</div>`).join('')}</div>
-<div class="hrow">${rows.map(r=>`<div class="wnd wdir">${r.wd==null?'':compass(r.wd)}</div>`).join('')}</div>
-</div></div><div class="hkey mono"><span>${svgi(DROP)}RAIN CHANCE</span><span>${svgi(UI.arrow)}WIND IN ${SU()}, ARROW SHOWS WHERE IT BLOWS</span></div></div>`}
+<div class="hrow">${rows.map(r=>`<div class="prc">${r.p>=20?r.p+'%':''}</div>`).join('')}</div>
+</div></div></div>`}
 function tilesHTML(w){const c=w.current,d=w.daily,diff=T(c.apparent_temperature)-T(c.temperature_2m),hum=Math.round(c.relative_humidity_2m),uv=Math.round(d.uv_index_max[0]);
   const feelS=diff>=2?'WARMER THAN ACTUAL':diff<=-2?'COLDER THAN ACTUAL':'CLOSE TO ACTUAL';
   const humS=hum<30?'DRY':hum>65?'HUMID':'COMFORTABLE';
@@ -503,7 +521,7 @@ function emptyHTML(){return `<div class="empty">${dot('NO PLACE',30)}<p>Allow yo
 function nowHTML(p,rec){if(!rec)return `<div class="hero"><div class="hero-t">${dot('--\u00B0',96)}</div></div><div class="board" id="board" data-act="boardnext" role="img"></div><div class="skel"></div><div class="skel"></div>`;
   const w=rec.data,c=w.current,d=w.daily,s=T(c.temperature_2m)+'\u00B0',h=s.length<=3?96:s.length===4?78:64,desc=nice(cinfo(c.weather_code)[0]);
   const cards=boardCards(p,w,rec.aq);
-  return `<section class="hero"><div class="hero-t">${dot(s,h)}<span class="mono u">${isF()?'F':'C'}</span></div><div class="hero-i">${wicon(c.weather_code,c.is_day?1:0)}</div>
+  return `<section class="hero"><div class="hero-t">${dot(s,h)}<span class="mono u">${isF()?'F':'C'}</span></div><div class="hero-i">${wicon(c.weather_code,c.is_day?1:0,nowWx(c))}</div>
 <div class="hero-d"><div class="cond">${esc(desc)}</div><div class="mono">FEELS ${T(c.apparent_temperature)}\u00B0 \u00B7 H ${T(d.temperature_2m_max[0])}\u00B0 \u00B7 L ${T(d.temperature_2m_min[0])}\u00B0</div></div></section>
 ${S.board?`<div class="board" id="board" data-act="boardnext" role="img"></div><div class="bdots" id="bdots" aria-hidden="true">${cards.map((_,i)=>`<i class="${i===BQ.i%cards.length?'on':''}"></i>`).join('')}</div>`:''}
 <div class="sec"><span class="mono">NEXT 24 HOURS</span></div>${hourlyHTML(w)}
@@ -521,12 +539,12 @@ function outlookHTML(rec){
   return `<div class="sec"><span class="mono">THE OUTLOOK \u00B7 7 DAYS</span><span class="mono">${isF()?'\u00B0F':'\u00B0C'}</span></div><div class="lead" style="margin-top:0">${lead}</div>`+d.time.map((ds,i)=>{const dt=new Date(ds+'T12:00:00'),a=Math.round((d.temperature_2m_min[i]-mn)/rg*(N-1)),b=Math.round((d.temperature_2m_max[i]-mn)/rg*(N-1)),pp=d.precipitation_probability_max[i];
     let dots='';for(let k=0;k<N;k++)dots+=`<i class="${k>=a&&k<=b?'on':''}"></i>`;
     return `<div class="row wk"><div class="d"><b>${i?DOW[dt.getDay()]:'TODAY'}</b><div class="mono" style="font-size:10px">${MON[dt.getMonth()]} ${dt.getDate()}</div></div>
-<div class="i">${wicon(d.weather_code[i],1)}<span>${pp>=20?pp+'%':''}</span></div>
+<div class="i">${wicon(d.weather_code[i],1,dayWx(d,i))}<span>${pp>=20?pp+'%':''}</span></div>
 <div class="rng"><span class="lo">${T(d.temperature_2m_min[i])}\u00B0</span><div class="trk" aria-hidden="true">${dots}</div><span>${T(d.temperature_2m_max[i])}\u00B0</span></div></div>`}).join('')}
 function placesHTML(){if(!S.places.length)return emptyHTML();
   return S.places.map((p,i)=>{const rec=cached(p.id),w=rec&&rec.data,sel=cur()&&cur().id===p.id;
     return `<div class="row ${sel?'on':''}" data-act="pick" data-i="${i}" role="button" tabindex="0"><div class="grow"><div class="t pl-t">${p.here?svgi(UI.locate):''}<span style="overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</span></div><div class="sub">${esc(p.region||'')}</div>${w?`<div class="mono" style="margin-top:6px">${esc(cinfo(w.current.weather_code)[0])}</div>`:''}</div>
-${w?`<div class="pl-r"><span class="ico">${wicon(w.current.weather_code,w.current.is_day?1:0)}</span>${dot(T(w.current.temperature_2m)+'\u00B0',26)}</div>`:'<span class="mono">...</span>'}
+${w?`<div class="pl-r"><span class="ico">${wicon(w.current.weather_code,w.current.is_day?1:0,nowWx(w.current))}</span>${dot(T(w.current.temperature_2m)+'\u00B0',26)}</div>`:'<span class="mono">...</span>'}
 <button class="icon-btn sm" data-act="del" data-i="${i}" aria-label="Remove ${esc(p.name)}">${svgi(UI.x)}</button></div>`}).join('')+'<p class="mono" style="text-align:center;margin-top:16px">TAP A PLACE TO OPEN IT</p>'}
 
 function render(anim){paintHeader();paintNav();const m=$('#main'),p=cur(),rec=p&&cached(p.id);const keep=m.scrollTop;
