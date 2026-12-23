@@ -353,15 +353,16 @@ function boardCards(p,w,aq){const c=w.current,d=w.daily,u=isF()?'F':'C',desc=cin
   out.push(mixCard([['SUN:',1],['\n',0],['RISE '+fmtT(sr),0],['\n',0],['SET '+fmtT(ss),0],['\n',0],[Math.floor(mins/60)+' HRS '+(mins%60)+' MIN LIGHT',0]]));
   out.push(mixCard([['DETAILS:',1],['\n',0],['HUMIDITY '+Math.round(c.relative_humidity_2m)+'%',0],['\n',0],['UV INDEX:',1],['\n',0],[Math.round(d.uv_index_max[0])+' '+uvName(d.uv_index_max[0]),0]]));
   if(aq&&aq.us_aqi!=null){const a=Math.round(aq.us_aqi);out.push(mixCard([['AIR QUALITY:',1],['\n',0],['AQI '+a+' '+aqCat(a)[0],0],['\n',0],['DUST:',1],['\n',0],[Math.round(aq.dust||0)+' UG/M3',0]]))}
+  try{const al=allergyHTML&&w.daily.precipitation_sum?allergyDay(p,w,0):null;if(al){const L=alKinds.map(([k,,n])=>[n,al[k]]).sort((a,b)=>b[1]-a[1]).slice(0,3);out.push(mixCard([['ALLERGIES:',1],['\n',0],...L.flatMap(x=>[[x[0]+' '+alLvl(x[1]),0],['\n',0]]),['ESTIMATE',1]]))}}catch(e){}
   out.push(mixCard([['TIP:',1],['\n',0],[tip(w),0]]));
   return out.filter(Boolean)}
 const msgCard=(a,b)=>mixCard([[a,1],['\n',0],[b||'',0]]);
 
 /* ---------- network ---------- */
 async function jget(url,ms=9000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
-const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day,cloud_cover&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
+const wxURL=p=>`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day,cloud_cover,relative_humidity_2m&daily=wind_speed_10m_max,weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7&wind_speed_unit=kmh`;
 const aqURL=p=>`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&current=us_aqi,pm2_5,pm10,ozone,dust&timezone=auto`;
-async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&c.data&&c.data.hourly&&c.data.hourly.cloud_cover&&Date.now()-c.t<600000)return c;
+async function loadWx(p,force){const c=cached(p.id);if(!force&&c&&c.aq!==undefined&&c.data&&c.data.hourly&&c.data.hourly.cloud_cover&&c.data.hourly.relative_humidity_2m&&c.data.daily.wind_speed_10m_max&&Date.now()-c.t<600000)return c;
   try{const [data,aq]=await Promise.all([jget(wxURL(p)),jget(aqURL(p),8000).then(x=>x&&x.current?x.current:null).catch(()=>null)]);if(!data||!data.current)throw 0;const rec={t:Date.now(),data,aq};WX[p.id]=rec;LS.set('dotcast.wx.'+p.id,rec);offline=false;return rec}
   catch(e){offline=true;return c}}
 async function refresh(force){const p=cur();if(!p)return;loading++;paintHeader();
@@ -431,7 +432,33 @@ function paintNav(){const t=[['now','NOW',UI.now],['radar','RADAR',UI.radar],['s
 function dotbar(v,max,n){const on=Math.max(0,Math.min(n,Math.round(v/max*n)));let c='';for(let i=0;i<n;i++)c+=`<circle cx="${i*10+4}" cy="4" r="3"${i<on?' style="fill:var(--acc)"':' style="fill:var(--ink)" opacity=".15"'}/>`;return `<svg class="dotbar" width="${n*10-2}" height="8" viewBox="0 0 ${n*10-2} 8" aria-hidden="true">${c}</svg>`}
 /* ---------- air quality ---------- */
 const aqCat=a=>a<=50?['GOOD','GOOD']:a<=100?['MODERATE','MODERATE']:a<=150?['SENSITIVE','UNHEALTHY FOR SENSITIVE GROUPS']:a<=200?['UNHEALTHY','UNHEALTHY']:a<=300?['V UNHEALTHY','VERY UNHEALTHY']:['HAZARDOUS','HAZARDOUS'];
-function airHTML(rec){const aq=rec.aq;if(!aq||aq.us_aqi==null)return '<div class="tile wide"><div class="mono">AIR QUALITY</div><div class="v" style="font-size:18px">Not available right now</div><div class="s mono">TRY REFRESHING WHEN ONLINE</div></div>';
+/* ---------- allergies ----------
+   No free, keyless service publishes measured US pollen counts, so this is an estimate built from the calendar,
+   latitude and the forecast (warmth, wind, humidity, rain). It is labelled as an estimate wherever it appears. */
+const gau=(x,m,s)=>Math.exp(-Math.pow((x-m)/s,2)/2);
+function allergyDay(p,w,i){const d=w.daily,H=w.hourly,lat=Math.abs(p.lat),north=p.lat>=0,dt=new Date(d.time[i]+'T12:00:00'),yr=dt.getFullYear();
+  let doy=Math.round((dt-new Date(yr,0,0))/864e5);if(!north)doy=(doy+182)%365;
+  const tmax=d.temperature_2m_max[i],tmin=d.temperature_2m_min[i],tm=(tmax+tmin)/2,pr=d.precipitation_sum[i]||0,wd=d.wind_speed_10m_max?d.wind_speed_10m_max[i]:12;
+  let rh=65;if(H.relative_humidity_2m){let a=0,n=0;for(let k=i*24;k<i*24+24&&k<H.relative_humidity_2m.length;k++){if(H.relative_humidity_2m[k]!=null){a+=H.relative_humidity_2m[k];n++}}if(n)rh=a/n}
+  const warm=Math.max(.15,Math.min(1,(tm-2)/12)),rain=pr<.5?1:pr<3?.7:pr<8?.4:.25,wind=pr<1?Math.max(.8,Math.min(1.3,.8+wd/60)):1,hum=rh>85?.85:rh<35?1.1:1,wx=warm*rain*wind*hum;
+  const cedarZone=lat>=28&&lat<=37.5&&p.lon<=-93&&p.lon>=-105,dist=Math.min(Math.abs(doy-15),Math.abs(doy-380)),cedar=cedarZone?.95*gau(dist,0,24):0;
+  const treeS=Math.max(gau(doy,45+(lat-27)*5.5,26),cedar),grassS=gau(doy,120+(lat-27)*3,34)*.9+(lat<36&&doy>95&&doy<295?.22:0),weedS=gau(doy,258-(lat-30)*.9,20)*(tmin<-2?.15:1),moldS=.35+.4*gau(doy,290,45)+.25*gau(doy,150,40);
+  const mold=moldS*(tm<0?.1:tm<8?.45:tm<=30?1:.7)*Math.max(.1,Math.min(1.2,(rh-40)/45))*(pr>1?1.15:1);
+  const cl=x=>Math.max(0,Math.min(100,Math.round(x)));
+  return{tree:cl(100*treeS*wx),grass:cl(100*grassS*wx),weed:cl(100*weedS*wx),mold:cl(100*mold),cedar:cedar>gau(doy,45+(lat-27)*5.5,26)&&cedar>.2}}
+const alLvl=s=>s<5?'NONE':s<15?'LOW':s<40?'MODERATE':s<65?'HIGH':'VERY HIGH';
+const alKinds=[['tree','TREE POLLEN','TREES'],['grass','GRASS POLLEN','GRASS'],['weed','RAGWEED AND WEEDS','WEEDS'],['mold','MOLD SPORES','MOLD']];
+function allergyHTML(p,rec){if(!p||!rec||!rec.data||!rec.data.daily||!rec.data.daily.precipitation_sum)return '';
+  const w=rec.data,days=[0,1,2,3,4].filter(i=>i<w.daily.time.length).map(i=>allergyDay(p,w,i)),t0=days[0],t1=days[1]||t0;
+  const tile=([k,l])=>{const v=t0[k],pk=days.reduce((b,x,i)=>x[k]>days[b][k]?i:b,0),nx=t1[k];
+    const sub=k==='tree'&&t0.cedar?'CEDAR SEASON':v<5&&Math.max(...days.map(x=>x[k]))<5?'OUT OF SEASON':pk>0&&days[pk][k]>=v+15?'PEAKS '+LONGDOW[new Date(w.daily.time[pk]+'T12:00:00').getDay()].toUpperCase().slice(0,3):'TOMORROW '+alLvl(nx);
+    return `<div class="tile"><div class="mono">${l}</div><div class="v" style="font-size:${alLvl(v).length>8?17:20}px;line-height:1.3">${alLvl(v)}</div>${dotbar(v,100,10)}<div class="s mono">${sub}</div></div>`};
+  const top=alKinds.map(([k,,n])=>[k,n,t0[k]]).sort((a,b)=>b[2]-a[2])[0];
+  const tipTxt=top[2]<15?'Allergen levels look low today.':top[0]==='tree'&&t0.cedar?'Cedar and juniper pollen is in season. Dry, windy days are the worst.':top[0]==='mold'?'Mold is the main trigger. Damp leaves and humid air feed it.':`${top[1]==='TREES'?'Tree':top[1]==='GRASS'?'Grass':'Weed'} pollen is the main trigger today.`+(top[2]>=40?' Showering after time outside helps.':'');
+  return `<div class="sec" style="margin-top:16px"><span class="mono">ALLERGIES</span><span class="mono">ESTIMATE</span></div><div class="tiles">${alKinds.map(tile).join('')}</div>
+<p class="lead" style="font-size:16px;margin-top:10px">${tipTxt}</p><p class="fine mono" style="text-align:left">ESTIMATED FROM THE SEASON, YOUR LATITUDE, WARMTH, WIND, HUMIDITY AND RAIN. THIS IS NOT A LAB COUNT.</p>`}
+function airHTML(rec,p){return airPart(rec)+allergyHTML(p,rec)}
+function airPart(rec){const aq=rec.aq;if(!aq||aq.us_aqi==null)return '<div class="tile wide"><div class="mono">AIR QUALITY</div><div class="v" style="font-size:18px">Not available right now</div><div class="s mono">TRY REFRESHING WHEN ONLINE</div></div>';
   const a=Math.round(aq.us_aqi),cat=aqCat(a),n=x=>x==null?'-':Math.round(x);
   const tile=(l,v,sub,extra)=>`<div class="tile"><div class="mono">${l}</div><div class="v">${v}</div>${extra||''}<div class="s mono">${sub||''}</div></div>`;
   return `<div class="tiles">${tile('AIR QUALITY',a+'<small>AQI</small>',cat[1],dotbar(a,150,10))}
@@ -475,7 +502,7 @@ ${S.board?`<div class="board" id="board" data-act="boardnext" role="img"></div><
 <div class="sec"><span class="mono">NEXT 24 HOURS</span></div>${hourlyHTML(w)}
 ${outlookHTML(rec)}
 <div class="sec"><span class="mono">DETAILS</span></div>${tilesHTML(w)}
-<div class="sec"><span class="mono">AIR QUALITY</span></div>${airHTML(rec)}`}
+<div class="sec"><span class="mono">AIR QUALITY</span></div>${airHTML(rec,p)}`}
 function outlookHTML(rec){
   const d=rec.data.daily,n=d.time.length,mx=Math.max(...d.temperature_2m_max),mn=Math.min(...d.temperature_2m_min),rg=Math.max(mx-mn,1);
   const dayName=i=>i===0?'today':i===1?'tomorrow':LONGDOW[new Date(d.time[i]+'T12:00:00').getDay()];
