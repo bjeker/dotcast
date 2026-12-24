@@ -1,6 +1,6 @@
 {
-  "name": "dotcast",
-  "short_name": "dotcast",
+  "name": "Dotcast",
+  "short_name": "Dotcast",
   "description": "A calm weather app with a dot-matrix flip board. Works offline.",
   "start_url": "./",
   "scope": "./",

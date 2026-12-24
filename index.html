@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>dotcast</title>
+<title>Dotcast</title>
 <meta name="description" content="A calm weather app with a dot-matrix flip board. Works offline.">
 <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F0F0E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="dotcast">
+<meta name="apple-mobile-web-app-title" content="Dotcast">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -80,6 +80,7 @@ nav button.on{background:var(--ink);color:var(--bg)}
 .card{background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:14px 0 12px;overflow:hidden}
 .hs{overflow-x:auto;scrollbar-width:none;padding:0 6px}
 .hs::-webkit-scrollbar{display:none}
+@media (hover:hover) and (pointer:fine),(min-width:700px){.hs{scrollbar-width:auto;padding-bottom:12px}.hs::-webkit-scrollbar{display:block;height:18px}.hs::-webkit-scrollbar-track{background:var(--line);border-radius:9px}.hs::-webkit-scrollbar-thumb{background:var(--acc);border-radius:9px;border:2px solid var(--line);min-width:60px}@supports not selector(::-webkit-scrollbar){.hs{scrollbar-color:var(--acc) var(--line)}}}
 .hcol{display:flex;flex-direction:column;align-items:center;width:58px;flex:none}
 .hrow{display:flex}
 .hrow .mono{font-size:10px;width:58px;text-align:center;flex:none;color:var(--mut)}
@@ -152,6 +153,8 @@ button.row{cursor:pointer}
 .sky .ring{fill:none;stroke:var(--line);stroke-width:1}
 .sky text{font:8px var(--mono);fill:var(--mut);letter-spacing:.06em}
 .sky input{width:100%;margin:8px 0 2px;accent-color:var(--acc);height:22px}
+.sky{position:relative}.cmp{position:absolute;top:8px;right:8px;width:54px;padding:0;border:0;background:none;color:var(--mut);cursor:pointer;text-align:center}.cmp svg{width:40px;height:40px;margin:0 auto}.cmp span{display:block;font-size:8px;margin-top:2px}
+.skyg{display:block;margin-top:6px;line-height:1.6}
 .skyk{display:flex;justify-content:space-between;font-size:8px;color:var(--mut);gap:8px}
 .pln{align-items:center}
 .pd{flex:none;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
@@ -225,7 +228,7 @@ main .leaflet-control-attribution a{color:var(--mut)}
 <div class="scrim" id="scrim" data-act="close"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="pop" id="pop" role="alertdialog" aria-modal="true"><div class="pop-card"><div class="pop-msg" id="pop-msg"></div><div class="pop-btns" id="pop-btns"></div></div></div>
-<noscript>dotcast needs JavaScript.</noscript>
+<noscript>Dotcast needs JavaScript.</noscript>
 
 <script>
 'use strict';
@@ -442,7 +445,7 @@ async function doSearch(v){const out=$('#res');if(!out)return;v=v.trim();if(v.le
   catch(e){if(seq===qSeq)out.innerHTML='<div class="mono" style="padding:8px 4px">'+(navigator.onLine?'COULD NOT SEARCH':'YOU ARE OFFLINE')+'</div>'}}
 
 /* ---------- views ---------- */
-function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let date='',ttl='dotcast',sub='';
+function paintHeader(){const p=cur(),rec=p&&cached(p.id),w=rec&&rec.data;let date='',ttl='Dotcast',sub='';
   if(w){const d=new Date(w.current.time.slice(0,10)+'T12:00:00');date=DOW[d.getDay()]+' '+pad(d.getDate())+' '+MON[d.getMonth()]}
   const status=loading?'UPDATING...':rec?((offline||!navigator.onLine)?'OFFLINE \u00B7 '+clock(rec.t):'UPDATED '+clock(rec.t)):((offline||!navigator.onLine)?'OFFLINE':'');
   if(tab==='radar'){ttl='Radar';sub=p?p.name:''}
@@ -620,7 +623,7 @@ let ArcLayer=null;
 function arcLayer(){if(!ArcLayer)ArcLayer=L.TileLayer.extend({getTileUrl(c){const crs=this._map.options.crs,b=this._tileCoordsToNwSe(c),nw=crs.project(b[0]),se=crs.project(b[1]),z=this.getTileSize();
   return `${ARC}/exportImage?bbox=${nw.x},${se.y},${se.x},${nw.y}&bboxSR=3857&imageSR=3857&size=${z.x},${z.y}&format=png32&interpolation=RSP_NearestNeighbor&transparent=true&f=image&time=${this.options.time}`}});return ArcLayer}
 const RSRC=[
- {name:'IEM TILES',n:12,mk:f=>new (iemLayer())({url:rUrl('nexrad-n0q-900913',f.off),nz:8,opacity:0,zIndex:5,maxZoom:10,updateWhenZooming:false,keepBuffer:1})},
+ {name:'IEM TILES',n:12,mk:f=>new (iemLayer())({url:rUrl(RD.iemAlt?'nexrad-n0q':'nexrad-n0q-900913',f.off),nz:8,opacity:0,zIndex:5,maxZoom:10,updateWhenZooming:false,keepBuffer:1})},
  {name:'NOAA TIME',n:8,prep:async()=>{try{const j=await jget(ARC+'?f=json',8000),e=j.timeInfo&&j.timeInfo.timeExtent;if(e&&e[1])return e[1]}catch(x){}return Date.now()-6*60000},
   mk:f=>new (arcLayer())('',{opacity:0,zIndex:5,time:f.t,maxZoom:10,updateWhenZooming:false,keepBuffer:1})},
  {name:'NOAA LATEST',single:true,mk:()=>L.tileLayer.wms('https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows',{opacity:0,zIndex:5,layers:'conus_bref_qcd',format:'image/png',transparent:true,version:'1.3.0',maxZoom:10,updateWhenZooming:false,keepBuffer:1})},
@@ -633,7 +636,7 @@ async function buildSource(n){const map=RD.map;if(!map)return;const tok=++RD.tok
   const end=src.prep?await src.prep():Date.now();if(RD.tok!==tok||!RD.map)return;
   const cnt=src.single?1:src.n;RD.frames=Array.from({length:cnt},(_,i)=>{const off=src.single?0:(cnt-1-i)*5;return{off,t:src.prep?end-off*60000:Math.floor((Date.now()-off*60000)/300000)*300000}});
   RD.layers=RD.frames.map(f=>{const l=src.mk(f);l._ready=false;l.on('loading',()=>{l._ready=false;if(RD.tok===tok)showFrame(RD.i)});l.on('load',()=>{l._ready=true;if(RD.tok===tok)showFrame(RD.i)});l.on('tileload',()=>{RD.ok++});
-    l.on('tileerror',()=>{RD.err++;if(RD.err>=6&&!RD.ok&&!RD.warned&&RD.tok===tok){RD.warned=true;if(RD.auto&&n<2){buildSource(n+1);return}rnote('SOURCE '+(n+1)+' NOT LOADING. TAP SOURCE TO TRY ANOTHER')}});return l});
+    l.on('tileerror',()=>{RD.err++;if(RD.err>=6&&!RD.ok&&!RD.warned&&RD.tok===tok){RD.warned=true;if(n===0&&!RD.iemAlt){RD.iemAlt=true;buildSource(0);return}if(RD.auto&&n<2){buildSource(n+1);return}rnote('SOURCE '+(n+1)+' NOT LOADING. TAP SOURCE TO TRY ANOTHER')}});return l});
   const rg=$('#rrange');if(rg){rg.max=RD.frames.length-1;rg.disabled=!!src.single}const pb=$('#rplay');if(pb)pb.disabled=!!src.single;
   RD.i=RD.frames.length-1;showFrame(RD.i);
   /* load newest first, then older frames one after another so the latest radar appears quickly */
@@ -792,7 +795,7 @@ function spaceHTML(p,rec){const R=SPC.d;
   h+=star?tile('CLOUDS',star.cloud+'<small>%</small>',star.best?'BEST AT '+zT(star.best,tz):'AVERAGE TONIGHT',dotbar(100-star.cloud,100,10)):tile('CLOUDS','--','');
   h+=tile('DARK SKY',R.win?zT(R.win.s,tz).replace(/ (AM|PM)/,'<small>$1</small>'):'--',R.win?'UNTIL '+zT(R.win.e,tz):'NO TRUE NIGHT')+tile('MOON UP',Math.round(m.mu*100)+'<small>% OF NIGHT</small>',Math.round(m.f*100)+'% LIT')+`</div>`;
   /* sky map */
-  if(R.win){h+=`<div class="sec"><span class="mono">SKY MAP</span><span class="mono" id="skyt"></span></div><div class="sky"><div id="skymap"></div><input type="range" id="skyr" min="0" max="${R.T.length-1}" value="0" aria-label="Time of night"><div class="skyk mono"><span>LOOKING UP \u00B7 N AT TOP</span><span>SLIDE TO CHANGE THE TIME</span></div></div>`}
+  if(R.win){h+=`<div class="sec"><span class="mono">SKY MAP</span><span class="mono" id="skyt"></span></div><div class="sky"><button type="button" class="cmp" id="cmp" aria-label="Compass"></button><div id="skymap"></div><input type="range" id="skyr" min="0" max="${R.T.length-1}" value="0" aria-label="Time of night"><div class="skyk mono"><span>SLIDE TO CHANGE THE TIME</span></div><div class="skyk skyg mono">TAP THE COMPASS AND HOLD THE PHONE IN FRONT OF YOU: WHATEVER DIRECTION YOU FACE IS AT THE BOTTOM OF THE MAP AND THE CENTER IS STRAIGHT OVERHEAD (WITHOUT THE COMPASS, FACE SOUTH).</div></div>`}
   /* planets */
   h+=`<div class="sec"><span class="mono">PLANETS</span><span class="mono">${vis.length} UP TONIGHT</span></div>`;
   h+=R.planets.map(x=>{const sz=Math.max(7,Math.min(18,Math.round(15-x.mag*2.2)));
@@ -828,17 +831,42 @@ function kpHTML(R){const k=SPC.kp;
   return `<div class="tiles"><div class="tile"><div class="mono">GEOMAGNETIC KP</div><div class="v">${k.kp.toFixed(1)}</div>${dotbar(k.kp,9,9)}<div class="s mono">${k.scale||'QUIET TO ACTIVE'}${k.max!=null&&k.max>k.kp+.4?' \u00B7 PEAK '+k.max.toFixed(1)+' SOON':''}</div></div>
 <div class="tile"><div class="mono">AURORA</div><div class="v" style="font-size:18px;line-height:1.25">${k.aurora}</div><div class="s mono">ROUGH ESTIMATE</div></div></div>`}
 
+/* sky map compass: live heading from the phone's sensors; the map turns so what you face is at the bottom */
+const CMP={on:false,h:null,msg:'',t:0};
+function compassEv(e){let h=null;
+  if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
+  else if((e.absolute||e.type==='deviceorientationabsolute')&&e.alpha!=null){const d=Math.PI/180,a=e.alpha*d,b=(e.beta||0)*d,g=(e.gamma||0)*d,
+    /* top edge plus back of phone, so it works held flat or upright */
+    x=-Math.sin(a)*Math.cos(b)-Math.cos(a)*Math.sin(g)-Math.sin(a)*Math.sin(b)*Math.cos(g),
+    y=Math.cos(a)*Math.cos(b)-Math.sin(a)*Math.sin(g)+Math.cos(a)*Math.sin(b)*Math.cos(g);
+    h=(Math.atan2(x,y)/d+360)%360}
+  if(h===null)return;if(!$('#skymap')){compassStop();return}
+  const df=CMP.h===null?0:((h-CMP.h+540)%360)-180;h=CMP.h===null?h:(CMP.h+df*.35+360)%360;CMP.h=h;
+  if(Date.now()-CMP.t>90){CMP.t=Date.now();paintSky()}}
+function compassStop(){CMP.on=false;CMP.h=null;removeEventListener('deviceorientationabsolute',compassEv);removeEventListener('deviceorientation',compassEv)}
+async function compassToggle(){CMP.msg='';
+  if(CMP.on){compassStop();paintSky();return}
+  try{const D=window.DeviceOrientationEvent;if(!D)throw 0;if(D.requestPermission)await D.requestPermission(true)}catch(e){/* listen anyway; the timeout below reports a missing sensor */}
+  CMP.on=true;addEventListener('deviceorientationabsolute',compassEv);addEventListener('deviceorientation',compassEv);paintSky();
+  setTimeout(()=>{if(CMP.on&&CMP.h===null){compassStop();CMP.msg='NO SENSOR';paintSky()}},2500)}
+addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#cmp'))compassToggle()});
+function paintCompass(){const b=$('#cmp');if(!b)return;const h=CMP.h,
+  txt=CMP.msg||(!CMP.on?'TAP':h===null?'...':['N','NE','E','SE','S','SW','W','NW'][Math.round(h/45)%8]+' '+Math.round(h)%360+'\u00B0');
+  b.setAttribute('aria-pressed',CMP.on);
+  b.innerHTML=`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" style="fill:var(--bg);stroke:var(--ink);opacity:.9"/><g transform="rotate(${-(h||0)} 20 20)"><path d="M20 5L24 20H16Z" style="fill:var(--acc)"/><path d="M20 35L16 20H24Z" style="fill:var(--mut)"/></g><circle cx="20" cy="20" r="2" style="fill:var(--ink)"/></svg><span class="mono">${txt}</span>`}
+
 function paintSky(){const R=SPC.d,box=$('#skymap');if(!R||!box||!R.win)return;
   const r=$('#skyr');let i=SPC.si;if(i==null){const n=Date.now();i=0;if(n>=R.win.s)i=Math.min(R.T.length-1,Math.max(0,Math.round((n-R.win.s)/(15*6e4))));SPC.si=i;if(r)r.value=i}
-  const t=R.T[i],sk=skyAt(R,t),C=160,RR=142,pos=(alt,az)=>{const rho=RR*(90-alt)/90,a=az*Math.PI/180;return[C-rho*Math.sin(a),C-rho*Math.cos(a)]};
-  let o=`<circle class="ring" cx="${C}" cy="${C}" r="${RR}" style="stroke:var(--ink);opacity:.35"/><circle class="ring" cx="${C}" cy="${C}" r="${RR*2/3}"/><circle class="ring" cx="${C}" cy="${C}" r="${RR/3}"/><path class="ring" d="M${C} ${C-RR}V${C+RR}M${C-RR} ${C}H${C+RR}"/>`;
-  o+=`<text x="${C}" y="11" text-anchor="middle" style="fill:var(--ink)">N</text><text x="${C}" y="${C*2-3}" text-anchor="middle">S</text><text x="6" y="${C+3}">E</text><text x="${C*2-6}" y="${C+3}" text-anchor="end">W</text><text x="${C+4}" y="${C-RR/3+10}" style="opacity:.6">60\u00B0</text><text x="${C+4}" y="${C-RR*2/3+10}" style="opacity:.6">30\u00B0</text>`;
+  const t=R.T[i],sk=skyAt(R,t),C=160,RR=142,off=CMP.on&&CMP.h!==null?180-CMP.h:0,pos=(alt,az)=>{const rho=RR*(90-alt)/90,a=(az+off)*Math.PI/180;return[C-rho*Math.sin(a),C-rho*Math.cos(a)]};
+  let o=`<circle class="ring" cx="${C}" cy="${C}" r="${RR}" style="stroke:var(--ink);opacity:.35"/><circle class="ring" cx="${C}" cy="${C}" r="${RR*2/3}"/><circle class="ring" cx="${C}" cy="${C}" r="${RR/3}"/><path class="ring" transform="rotate(${-off} ${C} ${C})" d="M${C} ${C-RR}V${C+RR}M${C-RR} ${C}H${C+RR}"/>`;
+  for(const [nm,az] of [['N',0],['E',90],['S',180],['W',270]]){const a=(az+off)*Math.PI/180;o+=`<text x="${(C-(RR+9)*Math.sin(a)).toFixed(1)}" y="${(C-(RR+9)*Math.cos(a)+3).toFixed(1)}" text-anchor="middle"${nm==='N'?' style="fill:var(--ink)"':''}>${nm}</text>`}
+  o+=`<text x="${C+4}" y="${C-RR/3+10}" style="opacity:.6">60\u00B0</text><text x="${C+4}" y="${C-RR*2/3+10}" style="opacity:.6">30\u00B0</text>`;
   for(const s of sk.stars){const [x,y]=pos(s.alt,s.az);o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6" style="fill:var(--mut)"/><text x="${(x+4).toFixed(1)}" y="${(y+2.5).toFixed(1)}" style="opacity:.75;font-size:7px">${s.n.toUpperCase()}</text>`}
   const lab=[],place=(x,y)=>{let ly=y+3,n=0;while(n++<6&&lab.some(p=>Math.abs(p[0]-x)<52&&Math.abs(p[1]-ly)<10))ly+=10;lab.push([x,ly]);return ly};
   if(sk.moon.altitude>0){const [x,y]=pos(sk.moon.altitude,sk.moon.azimuth),ly=place(x+11,y);o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" style="fill:var(--bg);stroke:var(--ink);stroke-width:1.5"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:var(--ink);opacity:.25"/><text x="${(x+11).toFixed(1)}" y="${ly.toFixed(1)}" style="fill:var(--ink);font-size:8px">MOON</text>`}
-  for(const q of sk.planets){const [x,y]=pos(q.alt,q.az),rad=Math.max(3.2,Math.min(7,5.5-q.mag*.9)),ly=place(x+rad+3,y);o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" style="fill:var(--acc)"/><text x="${(x+rad+3).toFixed(1)}" y="${ly.toFixed(1)}" style="fill:var(--acc);font-size:8.5px;font-weight:700">${q.n.toUpperCase()}</text>`}
+  for(const q of sk.planets){const [x,y]=pos(q.alt,q.az),rad=Math.max(3.2,Math.min(7,5.5-q.mag*.9)),ly=place(x+rad+3,y);o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" style="fill:var(--acc)"/><text x="${(x>250?x-rad-3:x+rad+3).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${x>250?'end':'start'}" style="fill:var(--acc);font-size:8.5px;font-weight:700">${q.n.toUpperCase()}</text>`}
   box.innerHTML=`<svg viewBox="0 0 320 320" role="img" aria-label="Sky map for ${esc(zT(t,R.tz))}">${o}</svg>`;
-  const lb=$('#skyt');if(lb)lb.textContent=zT(t,R.tz)}
+  const lb=$('#skyt');if(lb)lb.textContent=zT(t,R.tz);paintCompass()}
 
 /* ISS passes: orbit data from wheretheiss.at, positions calculated here with SGP4 */
 async function getTLE(){const c=LS.get('dotcast.tle',null);if(c&&Date.now()-c.t<6*36e5)return c;
